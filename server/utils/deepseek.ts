@@ -14,40 +14,23 @@ class ZenAIAPI {
   };
 
   async sendMessage(message: string, projectContext?: any): Promise<string> {
-    try {
-      console.log('🔄 Sending message to ZenAI...');
+    let enhancedMessage = message;
 
-      let enhancedMessage = message;
-
-      if (projectContext) {
-        enhancedMessage = `Project Context:
+    if (projectContext) {
+      enhancedMessage = `Project Context:
 - Current Project: ${projectContext.currentProject || 'None'}
 - Total Projects: ${projectContext.totalProjects || 0}
 - Recent Activity: ${projectContext.recentActivity || 'None'}
 
 User Question: ${message}`;
-      }
-
-      const response = await axios.get(this.baseUrl, {
-        params: {
-          query: enhancedMessage,
-          model: this.currentModel
-        },
-        timeout: 30000
-      });
-
-      if (response.data.success && response.data.data) {
-        const aiResponse = response.data.data.answer;
-        console.log('✅ ZenAI response received');
-        return aiResponse;
-      } else {
-        throw new Error('Invalid response from ZenAI API');
-      }
-
-    } catch (error: any) {
-      console.error('ZenAI error:', error.message);
-      throw new Error(`AI service error: ${error.message}`);
     }
+
+    const systemPrompt =
+      'You are a helpful, friendly Telegram bot development expert. Be conversational and concise. Answer in plain text (no markdown code fences unless sharing a short snippet).';
+
+    const aiResponse = await this.requestAI(enhancedMessage, systemPrompt, 45000);
+    console.log('AI chat response received');
+    return aiResponse;
   }
 
   async generateChatResponse(prompt: string, projectContext?: any): Promise<string> {
@@ -159,8 +142,11 @@ IMPORTANT: Keep bot.js under 300 lines. Be concise. Return valid JSON only. ALWA
 
       return finalFiles;
     } catch (error) {
-      console.error('DeepSeek generation or review error:', error);
-      throw new Error(`Failed to generate or review bot code: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      console.warn(
+        'AI bot generation unavailable; using built-in bot template:',
+        error instanceof Error ? error.message : error
+      );
+      return this.generateFallbackFiles(config);
     }
   }
 
@@ -271,37 +257,105 @@ IMPORTANT: Keep bot.js under 300 lines. Be concise. Return valid JSON only. ALWA
     }
   }
 
+  private async generateFallbackFiles(config: BotGenerationData): Promise<Record<string, string>> {
+    return {
+      'bot.js': this.generateFallbackBot(config),
+      'package.json': this.generateFallbackPackageJson(config),
+      '.env': `BOT_TOKEN=${config.token}\nOWNER_ID=${config.ownerId}`,
+      'README.md': this.generateFallbackReadme(config),
+    };
+  }
+
+  private extractChatContent(content: unknown): string | null {
+    if (typeof content === 'string' && content.trim()) {
+      return content;
+    }
+    if (Array.isArray(content)) {
+      const text = content
+        .map((part: any) => (typeof part === 'string' ? part : part?.text || part?.content || ''))
+        .join('')
+        .trim();
+      return text || null;
+    }
+    return null;
+  }
+
+  private async requestPollinations(prompt: string, systemPrompt?: string, timeoutMs = 75000): Promise<string> {
+    const messages: Array<{ role: string; content: string }> = [];
+    if (systemPrompt) {
+      messages.push({ role: 'system', content: systemPrompt });
+    }
+    messages.push({ role: 'user', content: prompt });
+
+    const response = await axios.post(
+      'https://text.pollinations.ai/openai',
+      { model: 'openai', messages },
+      {
+        headers: { 'Content-Type': 'application/json' },
+        timeout: timeoutMs,
+        maxContentLength: Infinity,
+        maxBodyLength: Infinity,
+      }
+    );
+
+    const content = this.extractChatContent(response.data?.choices?.[0]?.message?.content);
+    if (!content) {
+      throw new Error('Invalid response from Pollinations API');
+    }
+    return content;
+  }
+
+  private async requestZenAI(prompt: string, timeoutMs = 75000): Promise<string> {
+    const response = await axios.get(this.baseUrl, {
+      params: {
+        query: prompt,
+        model: this.currentModel,
+      },
+      timeout: timeoutMs,
+      maxContentLength: Infinity,
+      maxBodyLength: Infinity,
+    });
+
+    const answer = response.data?.data?.answer;
+    if (response.data?.success && typeof answer === 'string' && answer.trim()) {
+      return answer;
+    }
+    throw new Error('Invalid response from ZenAI API');
+  }
+
+  private async requestAI(prompt: string, systemPrompt?: string, timeoutMs = 75000): Promise<string> {
+    let lastError: any;
+
+    try {
+      console.log('Sending request to Pollinations AI...');
+      const response = await this.requestPollinations(prompt, systemPrompt, timeoutMs);
+      console.log('Pollinations AI response received');
+      return response;
+    } catch (error: any) {
+      lastError = error;
+      console.warn('Pollinations AI error:', error.message);
+    }
+
+    try {
+      console.log('Falling back to ZenAI...');
+      const response = await this.requestZenAI(prompt, timeoutMs);
+      console.log('ZenAI response received');
+      return response;
+    } catch (error: any) {
+      lastError = error;
+      console.warn('ZenAI error:', error.message);
+    }
+
+    throw new Error(`AI service error: ${lastError?.message || 'all providers unavailable'}`);
+  }
+
   private async makeRequest(prompt: string): Promise<string> {
     try {
-      console.log('🔄 Sending bot generation request to ZenAI...');
-
-      const response = await axios.get(this.baseUrl, {
-        params: {
-          query: prompt,
-          model: this.currentModel
-        },
-        timeout: 90000, // 90 second timeout for complex generation
-        maxContentLength: Infinity,
-        maxBodyLength: Infinity
-      });
-
-      if (response.data.success && response.data.data) {
-        const aiResponse = response.data.data.answer;
-        console.log('✅ ZenAI bot generation response received');
-        console.log('Response preview:', aiResponse ? aiResponse.substring(0, 200) : 'EMPTY RESPONSE');
-
-        if (!aiResponse || typeof aiResponse !== 'string') {
-          console.error('Invalid AI response type:', typeof aiResponse);
-          throw new Error('AI returned empty or invalid response');
-        }
-
-        return aiResponse;
-      } else {
-        console.error('API response structure:', JSON.stringify(response.data).substring(0, 500));
-        throw new Error('Invalid response from ZenAI API');
-      }
+      const systemPrompt =
+        'You are an expert Telegram bot developer. Follow the requested output format exactly and return only valid JSON when JSON is requested.';
+      return await this.requestAI(prompt, systemPrompt, 90000);
     } catch (error: any) {
-      console.error('ZenAI bot generation error:', error.message);
+      console.error('AI bot generation request error:', error.message);
       throw new Error(`AI service error: ${error.message}`);
     }
   }
