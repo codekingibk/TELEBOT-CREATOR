@@ -1,0 +1,45 @@
+import "dotenv/config";
+import { randomBytes } from "crypto";
+import path from "path";
+
+const isProd = process.env.NODE_ENV === "production";
+
+if (!process.env.SESSION_SECRET) {
+  console.warn("SESSION_SECRET is not set — using a random per-process secret.");
+}
+
+export const config = {
+  isProd,
+  port: Number(process.env.PORT || 5000),
+  sessionSecret: process.env.SESSION_SECRET || randomBytes(32).toString("hex"),
+  adminEmail: (process.env.ADMIN_EMAIL || "gboyegaibk@gmail.com").trim().toLowerCase(),
+  adminUsername: (process.env.ADMIN_USERNAME || "gboyega").trim(),
+  adminPassword: process.env.ADMIN_PASSWORD || "",
+  websiteUrl: (process.env.WEBSITE_URL || "https://telebot-creator.vercel.app").replace(/\/+$/, ""),
+  telegramBotToken: (process.env.TELEGRAM_BOT_TOKEN || "").trim(),
+  telegramApiBase: (process.env.TELEGRAM_API_BASE || "https://api.telegram.org").replace(/\/+$/, ""),
+  officialBotUsername: "Telebot_officialBot",
+  officialBotUrl: "https://t.me/Telebot_officialBot",
+  workspaceDir: path.resolve(process.env.BOT_WORKSPACE || path.join(process.cwd(), "generated-bots")),
+  dataDir: path.resolve(process.env.DATA_DIR || path.join(process.cwd(), ".data")),
+  aiBaseUrl: (process.env.AI_BASE_URL || "https://text.pollinations.ai/openai").trim(),
+  aiModel: (process.env.AI_MODEL || "openai").trim(),
+  aiApiKey: (process.env.AI_API_KEY || "").trim(),
+  aiPlanner: (process.env.AI_PLANNER || "on").trim().toLowerCase() !== "off",
+};
+
+export const DEFAULT_SETTINGS = {
+  generationCost: 10,
+  chatCost: 1,
+  debugCost: 2,
+  signupCredits: 100,
+  maintenanceEnabled: false,
+  maintenanceMessage: "TeleBot Creator is getting an upgrade. Please check back in a few minutes.",
+};
+
+export const FEATURE_OPTIONS = [
+  { id: "logging", label: "Message logging" },
+  { id: "admin-commands", label: "Owner / admin commands" },
+  { id: "error-handling", label: "Global error handling" },
+  { id: "sessions", label: "Persistent user data" },
+];

@@ -1,0 +1,214 @@
+export interface User {
+  id: string;
+  email: string;
+  username: string;
+  isAdmin: boolean;
+  isPremium: boolean;
+  credits: number;
+  createdAt: string;
+  updatedAt: string;
+  lastLoginAt?: string | null;
+  telegramId?: string | null;
+}
+
+export interface Settings {
+  generationCost: number;
+  chatCost: number;
+  debugCost: number;
+  signupCredits: number;
+  maintenanceEnabled: boolean;
+  maintenanceMessage: string;
+}
+
+export interface OfficialBotInfo {
+  username: string;
+  url: string;
+}
+
+export interface Capability {
+  id: string;
+  label: string;
+  description: string;
+  commands: string[];
+}
+
+export interface Meta {
+  settings: Settings;
+  officialBot: OfficialBotInfo;
+  capabilities: Capability[];
+  limits: { maxRunningPerUser: number; maxRunningTotal: number };
+  examples: string[];
+}
+
+export interface CustomCommand {
+  name: string;
+  description: string;
+  response: string;
+}
+
+export interface Blueprint {
+  tagline: string;
+  greeting: string;
+  capabilities: string[];
+  customCommands: CustomCommand[];
+  faq: { question: string; answer: string }[];
+  planner: "ai" | "builtin";
+}
+
+export interface FileEntry {
+  path: string;
+  size: number;
+  protected: boolean;
+}
+
+export type ProjectStatus = "stopped" | "installing" | "starting" | "running" | "error";
+
+export interface Project {
+  id: string;
+  userId: string;
+  name: string;
+  username: string;
+  description: string;
+  features: string[];
+  ownerId: string;
+  status: ProjectStatus;
+  blueprint: Blueprint;
+  files: FileEntry[];
+  createdAt: string;
+  updatedAt: string;
+  installedAt: string | null;
+  startedAt: string | null;
+  lastError: string | null;
+  generationCost: number;
+  tokenHint: string;
+  fileCount: number;
+  alive: boolean;
+}
+
+export interface ProjectDetail extends Project {
+  description: string;
+}
+
+export interface PendingChange {
+  id: string;
+  path: string;
+  content: string;
+  explanation: string;
+  status: "pending" | "applied" | "dismissed";
+}
+
+export interface ChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  createdAt: string;
+  changes?: PendingChange[];
+}
+
+export interface Activity {
+  id: string;
+  userId: string | null;
+  projectId: string | null;
+  type: string;
+  message: string;
+  createdAt: string;
+}
+
+export interface AdminOverview {
+  stats: {
+    users: number;
+    admins: number;
+    premium: number;
+    projects: number;
+    totalCredits: number;
+    activities: number;
+  };
+  running: { running: number; installing: number; total: number };
+  officialBot: {
+    enabled: boolean;
+    running: boolean;
+    username: string;
+    startedAt: string | null;
+    lastError: string | null;
+    handled: number;
+  };
+  persistence: "postgres" | "file";
+  realtime: { connections: number; rooms: number };
+  settings: Settings;
+  system: {
+    uptimeSeconds: number;
+    memoryMb: number;
+    node: string;
+    aiPlanner: boolean;
+    aiBaseUrl: string;
+    websiteUrl: string;
+  };
+  users: User[];
+  activities: Activity[];
+  projects: (Omit<Project, "blueprint" | "files"> & { ownerUsername: string })[];
+}
+
+export class ApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+export async function api<T>(path: string, options: RequestInit & { json?: unknown } = {}): Promise<T> {
+  const { json, headers, ...rest } = options;
+  const init: RequestInit = {
+    credentials: "include",
+    ...rest,
+    headers: {
+      ...(json !== undefined ? { "Content-Type": "application/json" } : {}),
+      ...(headers || {}),
+    },
+  };
+  if (json !== undefined) init.body = JSON.stringify(json);
+
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, init);
+  } catch {
+    throw new ApiError("Network error — could not reach the TeleBot Creator API.", 0);
+  }
+  const text = await response.text();
+  let data: any = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = null;
+  }
+  if (!response.ok) {
+    throw new ApiError(data?.error || `Request failed with status ${response.status}.`, response.status);
+  }
+  return data as T;
+}
+
+export function wsUrl(): string {
+  const configured = (import.meta.env.VITE_WS_URL as string | undefined)?.trim();
+  if (configured) return configured.replace(/\/+$/, "");
+  const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+  return `${proto}//${window.location.host}/ws`;
+}
+
+export function encodeFilePath(path: string): string {
+  return path
+    .split("/")
+    .map((segment) => encodeURIComponent(segment))
+    .join("/");
+}
+
+export function errorMessage(error: unknown): string {
+  if (error instanceof ApiError) return error.message;
+  if (error instanceof Error) return error.message;
+  return "Something went wrong.";
+}
+
+export function isUnlimited(user: User | null | undefined): boolean {
+  return Boolean(user?.isAdmin);
+}

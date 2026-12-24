@@ -1,5 +1,5 @@
 User-agent: *
 Allow: /
-Disallow: /api/
-
+Disallow: /app
+Disallow: /app/
 Sitemap: https://telebot-creator.vercel.app/sitemap.xml

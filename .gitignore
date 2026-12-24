@@ -1,12 +1,11 @@
 node_modules
 dist
-.DS_Store
-server/public
-vite.config.ts.*
-*.tar.gz
-*.log
-.vercel
 .env
 .env.*
 !.env.example
+.vercel
+.data
 generated-bots
+*.log
+.DS_Store
+.local-e2e

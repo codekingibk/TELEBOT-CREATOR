@@ -1,229 +1,240 @@
-import { useQuery } from '@tanstack/react-query';
-import { ProjectStats, ActivityLog, RunningBot } from '@shared/schema';
-import { formatDistanceToNow } from 'date-fns';
-import { Zap, Play, Square, AlertTriangle, Info } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Link } from 'wouter';
-import { useWebSocketContext } from '@/components/WebSocketProvider';
-import { useEffect } from 'react';
-import { queryClient } from '@/lib/queryClient';
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "wouter";
+import {
+  ArrowRight,
+  Bot,
+  FolderCode,
+  MessageSquareText,
+  Play,
+  PlusCircle,
+  RefreshCw,
+  Send,
+  Sparkles,
+  Zap,
+} from "lucide-react";
+import { ActivityList } from "../components/ActivityList";
+import { CreditPill, EmptyState, ErrorAlert, OfficialBotLine, PageHeader, Spinner, StatusBadge } from "../components/ui";
+import { useAuth } from "../context/AuthContext";
+import { api, errorMessage, type Activity, type Project } from "../lib/api";
+import { timeAgo, truncate } from "../lib/format";
 
-export default function Dashboard() {
-  const { subscribe } = useWebSocketContext();
-  
-  const { data: stats, isLoading: statsLoading } = useQuery<ProjectStats>({
-    queryKey: ['/api/projects/stats'],
-  });
+function greeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
 
-  const { data: activities, isLoading: activitiesLoading } = useQuery<ActivityLog[]>({
-    queryKey: ['/api/projects/activity'],
-  });
+export function DashboardPage() {
+  const { user, meta, refresh } = useAuth();
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [activities, setActivities] = useState<Activity[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState("");
 
-  const { data: runningBots, isLoading: runningLoading } = useQuery<RunningBot[]>({
-    queryKey: ['/api/projects/running'],
-  });
+  const load = useCallback(async (quiet = false) => {
+    if (!quiet) setLoading(true);
+    setError("");
+    try {
+      const [projectData, activityData] = await Promise.all([
+        api<{ projects: Project[] }>("/projects"),
+        api<{ activities: Activity[] }>("/activity"),
+      ]);
+      setProjects(projectData.projects);
+      setActivities(activityData.activities);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
 
   useEffect(() => {
-    const unsubscribe = subscribe('*', () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/projects/stats'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/projects/activity'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/projects/running'] });
-    });
+    void load();
+  }, [load]);
 
-    return unsubscribe;
-  }, [subscribe]);
+  const running = projects.filter((p) => p.status === "running").length;
+  const status = user?.isAdmin ? "Administrator" : user?.isPremium ? "Premium" : "Free plan";
 
-  const getActivityIcon = (type: string) => {
-    switch (type) {
-      case 'generation': return Zap;
-      case 'start': return Play;
-      case 'stop': return Square;
-      case 'error': return AlertTriangle;
-      default: return Info;
-    }
+  const refreshAll = async () => {
+    setRefreshing(true);
+    await Promise.all([load(true), refresh()]);
   };
 
   return (
-    <div className="flex-1 p-4 sm:p-6 md:p-8">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-6 md:mb-8">
-        <div>
-          <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent">
-            System Overview
-          </h1>
-        </div>
-        <div className="text-xs sm:text-sm text-muted-foreground">
-          Last updated: {new Date().toLocaleTimeString()}
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-6 mb-8 md:mb-12">
-        {statsLoading ? (
-          Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="h-32 bg-card border-2 border-card-border rounded-lg animate-pulse"></div>
-          ))
-        ) : (
+    <div>
+      <PageHeader
+        title={`${greeting()}, ${user?.username}`}
+        description="Your bot factory at a glance. Generate a bot, run it on the real Node.js runner and debug it with AI."
+        actions={
           <>
-            <div className="bg-gradient-to-br from-card to-card/50 border-2 border-primary/30 p-3 sm:p-4 md:p-6 rounded-lg hover:-translate-y-1 transition-transform shadow-matrix" data-testid="stat-card-total-projects">
-              <div className="text-3xl sm:text-4xl md:text-5xl font-bold bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent mb-1 md:mb-2" data-testid="text-total-projects">
-                {stats?.totalProjects || 0}
-              </div>
-              <div className="text-xs sm:text-sm text-card-foreground/80 font-medium">Total Projects</div>
-            </div>
-
-            <div className="bg-gradient-to-br from-card to-card/50 border-2 border-primary/30 p-3 sm:p-4 md:p-6 rounded-lg hover:-translate-y-1 transition-transform shadow-matrix" data-testid="stat-card-running-bots">
-              <div className="text-3xl sm:text-4xl md:text-5xl font-bold bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent mb-1 md:mb-2" data-testid="text-running-bots">
-                {stats?.runningBots || 0}
-              </div>
-              <div className="text-xs sm:text-sm text-card-foreground/80 font-medium">Running Bots</div>
-            </div>
-
-            <div className="bg-gradient-to-br from-card to-card/50 border-2 border-primary/30 p-3 sm:p-4 md:p-6 rounded-lg hover:-translate-y-1 transition-transform shadow-matrix" data-testid="stat-card-total-generations">
-              <div className="text-3xl sm:text-4xl md:text-5xl font-bold bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent mb-1 md:mb-2" data-testid="text-total-generations">
-                {stats?.totalGenerations || 0}
-              </div>
-              <div className="text-xs sm:text-sm text-card-foreground/80 font-medium">AI Generations</div>
-            </div>
-
-            <div className="bg-gradient-to-br from-card to-card/50 border-2 border-primary/30 p-3 sm:p-4 md:p-6 rounded-lg hover:-translate-y-1 transition-transform shadow-matrix" data-testid="stat-card-success-rate">
-              <div className="text-3xl sm:text-4xl md:text-5xl font-bold bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent mb-1 md:mb-2" data-testid="text-success-rate">
-                {stats?.successRate || 100}%
-              </div>
-              <div className="text-xs sm:text-sm text-card-foreground/80 font-medium">Success Rate</div>
-            </div>
+            <button type="button" className="btn-ghost btn-sm" onClick={refreshAll} disabled={refreshing}>
+              <RefreshCw size={14} className={refreshing ? "animate-spin" : ""} /> Refresh
+            </button>
+            <Link href="/app/new" className="btn-primary btn-sm">
+              <PlusCircle size={15} /> New Bot
+            </Link>
           </>
-        )}
+        }
+      />
+
+      {error && <ErrorAlert message={error} className="mb-5" />}
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="panel p-5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">Credits</span>
+            <span className="grid h-8 w-8 place-items-center rounded-lg border border-amber-400/20 bg-amber-400/[0.08] text-amber-300">
+              <Zap size={15} />
+            </span>
+          </div>
+          <p className="mt-3 font-display text-2xl font-bold text-white">
+            {user?.isAdmin ? "Unlimited" : (user?.credits ?? 0).toLocaleString()}
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            {user?.isAdmin ? "Admin accounts never run out" : `${meta?.settings.generationCost ?? 10} credits per generated bot`}
+          </p>
+        </div>
+
+        <div className="panel p-5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">Projects</span>
+            <span className="grid h-8 w-8 place-items-center rounded-lg border border-sky-400/20 bg-sky-400/[0.08] text-sky-400">
+              <FolderCode size={15} />
+            </span>
+          </div>
+          <p className="mt-3 font-display text-2xl font-bold text-white">{loading ? "—" : projects.length}</p>
+          <p className="mt-1 text-xs text-slate-500">{meta?.limits.maxRunningPerUser ?? 2} bots can run at once</p>
+        </div>
+
+        <div className="panel p-5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">Running now</span>
+            <span className="grid h-8 w-8 place-items-center rounded-lg border border-mint-400/20 bg-mint-400/[0.08] text-mint-300">
+              <Play size={15} />
+            </span>
+          </div>
+          <p className="mt-3 font-display text-2xl font-bold text-white">{loading ? "—" : running}</p>
+          <p className="mt-1 text-xs text-slate-500">Live bot processes on the runner</p>
+        </div>
+
+        <div className="panel p-5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">Plan</span>
+            <span className="grid h-8 w-8 place-items-center rounded-lg border border-violet-400/20 bg-violet-400/[0.08] text-violet-300">
+              <Bot size={15} />
+            </span>
+          </div>
+          <p className="mt-3 font-display text-2xl font-bold text-white">{status}</p>
+          <p className="mt-1 text-xs text-slate-500">
+            {user?.isAdmin ? "Full admin controls enabled" : user?.isPremium ? "Premium account" : "Upgrade via an admin"}
+          </p>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-8">
-        <div className="bg-card/50 backdrop-blur-sm border border-primary/20 rounded-lg p-4 md:p-6">
-          <h2 className="text-lg md:text-xl font-semibold text-primary mb-4 md:mb-6 pb-2 md:pb-3 border-b border-primary/20">
-            Quick Actions
-          </h2>
-          <div className="grid grid-cols-2 gap-3 md:gap-4">
-            <Link href="/generator">
-              <a
-                className="bg-primary/5 border-2 border-primary/30 rounded-lg p-6 text-center hover:bg-primary/10 hover:border-primary hover:-translate-y-1 transition-all cursor-pointer group"
-                data-testid="quick-action-create-bot"
-              >
-                <i className="fas fa-robot text-4xl text-primary mb-3 group-hover:animate-pulse"></i>
-                <div className="text-sm font-medium text-foreground">Create New Bot</div>
-              </a>
-            </Link>
+      <div className="mt-5 grid gap-4 md:grid-cols-3">
+        <Link href="/app/new" className="panel group flex items-center gap-4 p-5 transition hover:border-mint-400/30">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-mint-400 to-sky-500 text-ink-950">
+            <Sparkles size={20} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="font-display font-semibold text-white">Create a new bot</p>
+            <p className="text-xs text-slate-500">Describe it once and let the agent build it</p>
+          </div>
+          <ArrowRight size={17} className="text-slate-500 transition group-hover:translate-x-0.5 group-hover:text-mint-300" />
+        </Link>
+        <Link href="/app/assistant" className="panel group flex items-center gap-4 p-5 transition hover:border-sky-400/30">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-violet-400/25 bg-violet-400/10 text-violet-300">
+            <MessageSquareText size={20} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="font-display font-semibold text-white">Ask the AI assistant</p>
+            <p className="text-xs text-slate-500">Platform help, ideas and debugging tips</p>
+          </div>
+          <ArrowRight size={17} className="text-slate-500 transition group-hover:translate-x-0.5 group-hover:text-violet-300" />
+        </Link>
+        <a
+          href={meta?.officialBot.url || "https://t.me/Telebot_officialBot"}
+          target="_blank"
+          rel="noreferrer"
+          className="panel group flex items-center gap-4 p-5 transition hover:border-sky-400/30"
+        >
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-sky-400/25 bg-sky-400/10 text-sky-400">
+            <Send size={20} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="font-display font-semibold text-white">Official Telegram bot</p>
+            <p className="text-xs text-slate-500">Use our services on Telegram via @Telebot_officialBot</p>
+          </div>
+          <ArrowRight size={17} className="text-slate-500 transition group-hover:translate-x-0.5 group-hover:text-sky-400" />
+        </a>
+      </div>
 
-            <Link href="/projects">
-              <a
-                className="bg-primary/5 border-2 border-primary/30 rounded-lg p-6 text-center hover:bg-primary/10 hover:border-primary hover:-translate-y-1 transition-all cursor-pointer group"
-                data-testid="quick-action-manage-projects"
-              >
-                <i className="fas fa-folder-open text-4xl text-primary mb-3 group-hover:animate-pulse"></i>
-                <div className="text-sm font-medium text-foreground">Manage Projects</div>
-              </a>
-            </Link>
-
-            <Link href="/terminal">
-              <a
-                className="bg-primary/5 border-2 border-primary/30 rounded-lg p-6 text-center hover:bg-primary/10 hover:border-primary hover:-translate-y-1 transition-all cursor-pointer group"
-                data-testid="quick-action-open-terminal"
-              >
-                <i className="fas fa-terminal text-4xl text-primary mb-3 group-hover:animate-pulse"></i>
-                <div className="text-sm font-medium text-foreground">Open Terminal</div>
-              </a>
-            </Link>
-
-            <Link href="/ai-assistant">
-              <a
-                className="bg-primary/5 border-2 border-primary/30 rounded-lg p-6 text-center hover:bg-primary/10 hover:border-primary hover:-translate-y-1 transition-all cursor-pointer group"
-                data-testid="quick-action-ai-assistant"
-              >
-                <i className="fas fa-comments text-4xl text-primary mb-3 group-hover:animate-pulse"></i>
-                <div className="text-sm font-medium text-foreground">AI Assistant</div>
-              </a>
+      <div className="mt-6 grid gap-5 lg:grid-cols-[1.35fr_1fr]">
+        <section className="panel p-5">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="font-display text-base font-semibold text-white">Recent bots</h2>
+            <Link href="/app/projects" className="text-xs font-medium text-mint-300 transition hover:text-mint-200">
+              View all
             </Link>
           </div>
-        </div>
+          {loading ? (
+            <div className="flex items-center justify-center py-10 text-slate-500">
+              <Spinner size={20} />
+            </div>
+          ) : projects.length === 0 ? (
+            <EmptyState
+              icon={Bot}
+              title="No bots yet"
+              description="Describe your first Telegram bot and watch TeleBot Creator generate real files, install dependencies and run it."
+              action={
+                <Link href="/app/new" className="btn-primary btn-sm">
+                  <PlusCircle size={14} /> Create your first bot
+                </Link>
+              }
+            />
+          ) : (
+            <ul className="divide-y divide-white/[0.05]">
+              {projects.slice(0, 4).map((project) => (
+                <li key={project.id}>
+                  <Link href={`/app/projects/${project.id}`} className="group flex items-center gap-4 py-3.5">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[0.03] font-display text-sm font-bold text-mint-300">
+                      {project.name.slice(0, 1).toUpperCase()}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-white group-hover:text-mint-200">{project.name}</p>
+                      <p className="truncate text-xs text-slate-500">
+                        {truncate(project.blueprint?.tagline || project.description, 90)}
+                      </p>
+                    </div>
+                    <StatusBadge status={project.status} />
+                    <span className="hidden text-xs text-slate-500 sm:block">{timeAgo(project.updatedAt)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
 
-        <div className="bg-card/50 backdrop-blur-sm border border-primary/20 rounded-lg p-4 md:p-6">
-          <h2 className="text-lg md:text-xl font-semibold text-primary mb-4 md:mb-6 pb-2 md:pb-3 border-b border-primary/20">
-            Recent Activity
-          </h2>
-          <div className="space-y-2 md:space-y-3 max-h-[300px] overflow-y-auto">
-            {activitiesLoading ? (
-              Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="h-16 bg-primary/5 rounded animate-pulse"></div>
-              ))
-            ) : activities && activities.length > 0 ? (
-              activities.map((activity) => {
-                const Icon = getActivityIcon(activity.type);
-                return (
-                  <div
-                    key={activity.id}
-                    className="flex items-center gap-4 p-3 border-b border-primary/10 last:border-0"
-                    data-testid={`activity-${activity.id}`}
-                  >
-                    <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-                      <Icon className="w-5 h-5 text-primary" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="text-sm font-medium text-foreground truncate">
-                        {activity.message}
-                      </div>
-                      <div className="text-xs text-muted-foreground">
-                        {formatDistanceToNow(new Date(activity.timestamp), { addSuffix: true })}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })
-            ) : (
-              <div className="text-center py-8 text-muted-foreground">
-                <Info className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                <p>No recent activity</p>
-              </div>
-            )}
+        <section className="panel p-5">
+          <div className="mb-1 flex items-center justify-between">
+            <h2 className="font-display text-base font-semibold text-white">Recent activity</h2>
+            <CreditPill user={user} />
           </div>
-        </div>
+          {loading ? (
+            <div className="flex items-center justify-center py-10 text-slate-500">
+              <Spinner size={20} />
+            </div>
+          ) : (
+            <ActivityList activities={activities.slice(0, 8)} emptyText="Your generations, runs, edits and AI replies will show up here." />
+          )}
+        </section>
+      </div>
 
-        <div className="bg-card/50 backdrop-blur-sm border border-primary/20 rounded-lg p-6 lg:col-span-2">
-          <h2 className="text-xl font-semibold text-primary mb-6 pb-3 border-b border-primary/20">
-            Running Bots
-          </h2>
-          <div className="space-y-3">
-            {runningLoading ? (
-              Array.from({ length: 2 }).map((_, i) => (
-                <div key={i} className="h-20 bg-primary/5 rounded-lg animate-pulse"></div>
-              ))
-            ) : runningBots && runningBots.length > 0 ? (
-              runningBots.map((bot) => (
-                <div
-                  key={bot.id}
-                  className="flex items-center justify-between p-4 bg-primary/5 border border-primary/20 rounded-lg"
-                  data-testid={`running-bot-${bot.id}`}
-                >
-                  <div className="flex items-center gap-4">
-                    <div className="w-10 h-10 rounded-full bg-primary flex items-center justify-center text-primary-foreground">
-                      <i className="fas fa-robot"></i>
-                    </div>
-                    <div>
-                      <div className="font-medium text-foreground">{bot.name}</div>
-                      <div className="text-sm text-muted-foreground">
-                        Started {formatDistanceToNow(new Date(bot.startedAt), { addSuffix: true })}
-                      </div>
-                    </div>
-                  </div>
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-status-running/20 text-status-running">
-                    <span className="w-1.5 h-1.5 rounded-full bg-status-running animate-pulse"></span>
-                    Running
-                  </span>
-                </div>
-              ))
-            ) : (
-              <div className="text-center py-12 text-muted-foreground">
-                <i className="fas fa-robot text-6xl mb-4 opacity-20"></i>
-                <p>No bots are currently running</p>
-              </div>
-            )}
-          </div>
-        </div>
+      <div className="mt-6 rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-3">
+        <OfficialBotLine url={meta?.officialBot.url} />
       </div>
     </div>
   );

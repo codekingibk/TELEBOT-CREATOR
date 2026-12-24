@@ -1,272 +1,154 @@
-import type { ReactNode } from 'react';
-import { Link } from 'wouter';
-import { useAuth } from '@/contexts/AuthContext';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import {
-  ArrowLeft,
-  BarChart3,
-  Cookie,
-  Database,
-  Lock,
-  Server,
-  ShieldCheck,
-} from 'lucide-react';
+import type { ReactNode } from "react";
+import { Link } from "wouter";
+import { ShieldCheck } from "lucide-react";
+import { Logo } from "../components/Logo";
+import { OfficialBotLine } from "../components/ui";
+import { useAuth } from "../context/AuthContext";
 
-const EFFECTIVE_DATE = 'December 24, 2026';
-const CONTACT_URL = 'https://t.me/+GBxwUOxkZIE4MDg0';
+const SECTIONS: { title: string; body: ReactNode }[] = [
+  {
+    title: "1. What TeleBot Creator does",
+    body: (
+      <p>
+        TeleBot Creator lets you describe a Telegram bot in plain language, then generates editable Node.js source files
+        (<span className="font-mono text-slate-300">package.json</span>, <span className="font-mono text-slate-300">config.js</span>,{" "}
+        <span className="font-mono text-slate-300">index.js</span>, <span className="font-mono text-slate-300">commands.js</span>), installs
+        dependencies, runs the bot on our runner, and offers a file manager, live terminal and AI assistant to help you maintain it.
+      </p>
+    ),
+  },
+  {
+    title: "2. Information we store",
+    body: (
+      <ul className="list-disc space-y-2 pl-5">
+        <li>Account details: your email address, username and a securely hashed password (bcrypt). Passwords are never stored in plain text.</li>
+        <li>Bot projects: the name, description, generated files, enabled capabilities, owner ID, settings and logs you create.</li>
+        <li>Bot tokens: the Telegram bot tokens you provide are stored server-side so the runner can start your bot. They are injected at runtime as an environment variable and are never written into generated files, never shown back in full in the interface and redacted before any AI request.</li>
+        <li>Usage data: credit balances, activity history, AI conversation history tied to your account, and timestamps.</li>
+      </ul>
+    ),
+  },
+  {
+    title: "3. Analytics",
+    body: (
+      <>
+        <p>
+          We use <strong className="text-slate-200">Vercel Web Analytics</strong> and <strong className="text-slate-200">Vercel Speed Insights</strong> to
+          understand aggregate page traffic and real-world performance. These tools are cookie-free and report aggregated,
+          anonymised metrics (such as page views, referrers, country-level region and Core Web Vitals). They do not build
+          advertising profiles or track you across other websites.
+        </p>
+        <p className="mt-3">
+          Our frontend is hosted on Vercel, so Vercel also processes standard technical request data (IP address, user
+          agent, timestamps) to deliver and protect the site.
+        </p>
+      </>
+    ),
+  },
+  {
+    title: "4. AI processing",
+    body: (
+      <p>
+        When you use the bot planner, the AI assistant or debug mode, your prompt, relevant project file contents and
+        recent logs are sent to our AI provider through a free, privacy-respecting OpenAI-compatible endpoint (Pollinations).
+        Bot tokens and token-like strings are redacted before requests leave our server. If the AI provider is
+        unavailable, a built-in deterministic assistant answers instead. Do not paste secrets into prompts.
+      </p>
+    ),
+  },
+  {
+    title: "5. The official Telegram bot",
+    body: (
+      <p>
+        You can also use our services on Telegram via{" "}
+        <a href="https://t.me/Telebot_officialBot" target="_blank" rel="noreferrer" className="font-medium text-mint-300 hover:text-mint-200">
+          @Telebot_officialBot
+        </a>
+        . When you message it, Telegram shares your user ID, chat ID, display name and message content with our runner so
+        we can reply. Questions sent to the official bot are processed by the same AI provider described above. You can
+        delete your conversation history with the bot inside Telegram at any time.
+      </p>
+    ),
+  },
+  {
+    title: "6. Cookies and sessions",
+    body: (
+      <p>
+        We use a single strictly necessary, HTTP-only session cookie to keep you signed in. We do not use advertising
+        cookies, cross-site trackers or third-party marketing pixels. WebSocket connections use short-lived one-time
+        tickets requested after you sign in.
+      </p>
+    ),
+  },
+  {
+    title: "7. Storage, retention and security",
+    body: (
+      <p>
+        State is stored in a PostgreSQL database (Neon) with a local file fallback for development. Running bot processes
+        receive a sanitised environment with only the variables they need. Files are kept until you delete the project or
+        ask for account deletion. You can delete projects yourself from the workspace settings at any time.
+      </p>
+    ),
+  },
+  {
+    title: "8. Your choices",
+    body: (
+      <p>
+        You can access and update your account details, delete projects, clear AI conversations and request account
+        deletion. For deletion or privacy questions, contact us through{" "}
+        <a href="https://t.me/Telebot_officialBot" target="_blank" rel="noreferrer" className="font-medium text-mint-300 hover:text-mint-200">
+          @Telebot_officialBot
+        </a>
+        .
+      </p>
+    ),
+  },
+  {
+    title: "9. Changes to this policy",
+    body: (
+      <p>
+        We may update this policy as the service evolves. Material changes will be reflected on this page with a new
+        “last updated” date.
+      </p>
+    ),
+  },
+];
 
-function Section({
-  icon,
-  title,
-  children,
-}: {
-  icon: ReactNode;
-  title: string;
-  children: ReactNode;
-}) {
+export function PrivacyPage() {
+  const { meta } = useAuth();
   return (
-    <section className="space-y-2">
-      <h2 className="flex items-center gap-2 text-lg font-semibold text-primary">
-        {icon}
-        {title}
-      </h2>
-      <div className="space-y-2 text-sm leading-relaxed text-muted-foreground">
-        {children}
-      </div>
-    </section>
-  );
-}
+    <div className="min-h-screen">
+      <header className="border-b border-white/[0.06] bg-ink-950/75 backdrop-blur-xl">
+        <div className="mx-auto flex h-16 w-full max-w-4xl items-center justify-between px-4 md:px-8">
+          <Logo />
+          <Link href="/" className="btn-ghost btn-sm">Back to home</Link>
+        </div>
+      </header>
+      <main className="mx-auto w-full max-w-4xl px-4 py-12 md:px-8">
+        <span className="eyebrow">
+          <ShieldCheck size={13} /> Privacy policy
+        </span>
+        <h1 className="mt-4 font-display text-3xl font-bold tracking-tight text-white md:text-4xl">Privacy Policy</h1>
+        <p className="mt-2 text-sm text-slate-500">Last updated: December 24, 2026</p>
+        <p className="mt-6 max-w-3xl text-base leading-relaxed text-slate-400">
+          TeleBot Creator (“we”, “us”) is a tool for generating, running and managing Telegram bots. This policy explains
+          what we collect, why, and the choices you have. We designed the service to collect as little personal data as
+          possible.
+        </p>
 
-export default function Privacy() {
-  const { user } = useAuth();
-  const backHref = user ? '/' : '/login';
-
-  return (
-    <div className="min-h-screen w-full py-10 px-4 bg-gradient-to-br from-background via-background to-accent/5">
-      <div className="max-w-3xl mx-auto space-y-6">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-primary">
-              Privacy Policy
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              TELEBOT CREATOR &middot; Effective {EFFECTIVE_DATE}
-            </p>
-          </div>
-          <Link href={backHref}>
-            <Button variant="outline" size="sm" data-testid="button-privacy-back">
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              Back
-            </Button>
-          </Link>
+        <div className="mt-10 space-y-5">
+          {SECTIONS.map((section) => (
+            <section key={section.title} className="panel p-6">
+              <h2 className="font-display text-lg font-semibold text-white">{section.title}</h2>
+              <div className="mt-3 text-sm leading-relaxed text-slate-400">{section.body}</div>
+            </section>
+          ))}
         </div>
 
-        <Card className="border-primary/20 bg-card/70 backdrop-blur-sm">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <ShieldCheck className="h-5 w-5 text-primary" />
-              Your privacy at a glance
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              TELEBOT CREATOR (&ldquo;we&rdquo;, &ldquo;us&rdquo;) is an AI-powered
-              tool for generating Telegram bots from natural-language descriptions.
-              This policy explains what information the service processes, why, and
-              the choices you have. We do not sell personal information and we do
-              not use advertising trackers.
-            </p>
-
-            <Section icon={<Database className="h-5 w-5" />} title="Information we collect">
-              <ul className="list-disc pl-5 space-y-1">
-                <li>
-                  <strong className="text-foreground">Account details:</strong> username,
-                  email address, your password (stored only as a bcrypt hash), an optional
-                  Telegram ID, and a device fingerprint computed in your browser for
-                  duplicate-account prevention.
-                </li>
-                <li>
-                  <strong className="text-foreground">Bot projects:</strong> the
-                  configuration you submit when generating a bot (bot token, owner ID, bot
-                  name, username, description and selected features) and the files
-                  generated from it. Bot tokens are sensitive: use a dedicated bot token
-                  and revoke it via @BotFather if you suspect it has been exposed.
-                </li>
-                <li>
-                  <strong className="text-foreground">Usage activity:</strong> activity logs
-                  about projects (for example bot generation, start/stop events) and
-                  account status such as verification and premium flags.
-                </li>
-                <li>
-                  <strong className="text-foreground">Messages and tool requests:</strong>{' '}
-                  prompts you send to the AI assistant, project descriptions you ask the
-                  AI to generate, and inputs to built-in tools.
-                </li>
-              </ul>
-            </Section>
-
-            <Section icon={<Cookie className="h-5 w-5" />} title="Cookies and browser storage">
-              <ul className="list-disc pl-5 space-y-1">
-                <li>
-                  <strong className="text-foreground">Essential session cookie:</strong>{' '}
-                  <code className="text-foreground">telebot.sid</code> is an HTTP-only,
-                  secure session cookie that keeps you signed in for up to 7 days. It is
-                  strictly necessary for login and is not used for advertising.
-                </li>
-                <li>
-                  <strong className="text-foreground">Browser storage:</strong> we use
-                  browser storage (for example localStorage/sessionStorage) for small
-                  client-side preferences such as maintenance-mode bypass state.
-                </li>
-                <li>
-                  We do not use third-party advertising cookies or cross-site tracking
-                  pixels.
-                </li>
-              </ul>
-            </Section>
-
-            <Section icon={<BarChart3 className="h-5 w-5" />} title="Analytics">
-              <p>
-                This website uses <strong className="text-foreground">Vercel Web
-                Analytics</strong> and <strong className="text-foreground">Vercel Speed
-                Insights</strong> to understand aggregate traffic and site performance.
-                These tools are cookie-free and privacy-friendly:
-              </p>
-              <ul className="list-disc pl-5 space-y-1">
-                <li>
-                  Web Analytics reports aggregated, anonymized page views, referrers,
-                  device/browser type and country, without identifying individual
-                  visitors.
-                </li>
-                <li>
-                  Speed Insights collects Core Web Vitals and page-load performance
-                  metrics to help us improve the experience.
-                </li>
-                <li>
-                  Analytics data is processed by Vercel Inc. on our behalf as a data
-                  processor and is not used to build cross-site profiles or serve ads.
-                  Vercel Web Analytics is designed to work without cookies and without
-                  persistent client identifiers.
-                </li>
-              </ul>
-            </Section>
-
-            <Section icon={<Server className="h-5 w-5" />} title="Third-party services">
-              <ul className="list-disc pl-5 space-y-1">
-                <li>
-                  <strong className="text-foreground">Vercel</strong> &mdash; hosts the
-                  website frontend and provides web analytics and speed insights.
-                </li>
-                <li>
-                  <strong className="text-foreground">Render</strong> &mdash; hosts the
-                  backend API, real-time connection and bot runtime that powers the app.
-                </li>
-                <li>
-                  <strong className="text-foreground">ZenAI / DeepSeek-compatible AI
-                  API</strong> &mdash; receives your bot description and prompt text to
-                  generate bot code and AI assistant responses.
-                </li>
-                <li>
-                  <strong className="text-foreground">Telegram Bot API</strong> &mdash;
-                  used to run your generated bots (when you start them) and to operate the
-                  optional verification bot.
-                </li>
-                <li>
-                  <strong className="text-foreground">Built-in utility tools</strong>{' '}
-                  &mdash; when you use a tool (for example weather, Wikipedia, downloaders
-                  or profile search), the input you provide is sent to the relevant
-                  third-party service to produce the result.
-                </li>
-              </ul>
-            </Section>
-
-            <Section icon={<Lock className="h-5 w-5" />} title="How we use information">
-              <ul className="list-disc pl-5 space-y-1">
-                <li>Create and secure your account, sign you in and verify your email.</li>
-                <li>Generate, store and run Telegram bots you ask us to create.</li>
-                <li>Provide AI assistant responses and utility tools you request.</li>
-                <li>Prevent abuse, enforce free-plan limits and maintain service reliability.</li>
-                <li>Measure aggregate traffic and performance via Vercel Analytics.</li>
-                <li>
-                  Send service messages to the bot owner (for example a website health
-                  alert) when the optional verification bot is enabled.
-                </li>
-              </ul>
-            </Section>
-
-            <Section icon={<Database className="h-5 w-5" />} title="Data storage and retention">
-              <p>
-                In this deployment, account and project data is kept in the backend
-                instance&rsquo;s memory and reset whenever the backend restarts or is
-                redeployed. Generated bot files and uploaded edits are stored on the
-                backend&rsquo;s ephemeral filesystem and are also lost on restart or
-                redeploy. Session cookies last up to 7 days or until you log out.
-              </p>
-            </Section>
-
-            <Section icon={<ShieldCheck className="h-5 w-5" />} title="Security">
-              <p>
-                We use HTTPS, HTTP-only session cookies and bcrypt password hashing. No
-                method of transmission or storage is completely secure, so please use a
-                strong unique password and keep your bot tokens private.
-              </p>
-            </Section>
-
-            <Section icon={<ShieldCheck className="h-5 w-5" />} title="Your choices and rights">
-              <ul className="list-disc pl-5 space-y-1">
-                <li>Log out at any time to end your session and clear your session cookie.</li>
-                <li>Delete projects from your dashboard to remove their stored files.</li>
-                <li>Clear browser storage in your browser settings at any time.</li>
-                <li>
-                  To request access to or deletion of your account data, contact us via
-                  our support group.
-                </li>
-              </ul>
-            </Section>
-
-            <Section icon={<ShieldCheck className="h-5 w-5" />} title="Children">
-              <p>
-                The service is not directed to children under 13, and we do not knowingly
-                collect personal information from them.
-              </p>
-            </Section>
-
-            <Section icon={<ShieldCheck className="h-5 w-5" />} title="Changes to this policy">
-              <p>
-                We may update this policy as the service evolves. Material changes will be
-                reflected by updating the effective date on this page.
-              </p>
-            </Section>
-
-            <Section icon={<ShieldCheck className="h-5 w-5" />} title="Contact">
-              <p>
-                Questions or requests about privacy can be sent through our{' '}
-                <a
-                  href={CONTACT_URL}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-primary hover:underline"
-                >
-                  Telegram support group
-                </a>{' '}
-                or to the creator <span className="text-foreground">@Edwardtech01</span>.
-              </p>
-            </Section>
-          </CardContent>
-        </Card>
-
-        <div className="flex flex-wrap items-center justify-center gap-4 text-sm">
-          <Link href={backHref} className="text-primary hover:underline">
-            {user ? 'Return to dashboard' : 'Back to login'}
-          </Link>
-          {!user && (
-            <Link href="/register" className="text-muted-foreground hover:text-primary hover:underline">
-              Create an account
-            </Link>
-          )}
+        <div className="mt-10">
+          <OfficialBotLine url={meta?.officialBot.url} />
         </div>
-      </div>
+      </main>
     </div>
   );
 }

@@ -1,179 +1,140 @@
-import { useState } from 'react';
-import { useLocation } from 'wouter';
-import { useAuth } from '@/contexts/AuthContext';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
-import { useToast } from '@/hooks/use-toast';
-import { Link } from 'wouter';
-import { Bot, Loader2 } from 'lucide-react';
-import { generateDeviceFingerprint } from '@/lib/fingerprint';
+import { useState, type FormEvent } from "react";
+import { Link, Redirect, useLocation } from "wouter";
+import { ArrowRight, Sparkles } from "lucide-react";
+import { Logo } from "../components/Logo";
+import { ErrorAlert, OfficialBotLine, Spinner } from "../components/ui";
+import { useAuth } from "../context/AuthContext";
+import { errorMessage } from "../lib/api";
 
-export default function Register() {
-  const [, setLocation] = useLocation();
-  const { register } = useAuth();
-  const { toast } = useToast();
-  const [email, setEmail] = useState('');
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [telegramId, setTelegramId] = useState('');
-  const [loading, setLoading] = useState(false);
+export function RegisterPage() {
+  const { user, register, settings, meta, loading } = useAuth();
+  const [, navigate] = useLocation();
+  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const signupCredits = settings?.signupCredits ?? 100;
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  if (!loading && user) return <Redirect to="/app" />;
 
-    if (password !== confirmPassword) {
-      toast({
-        title: 'Passwords do not match',
-        description: 'Please make sure your passwords match.',
-        variant: 'destructive',
-      });
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setError("");
+    if (password !== confirm) {
+      setError("Passwords do not match.");
       return;
     }
-
-    setLoading(true);
-
+    setBusy(true);
     try {
-      const deviceFingerprint = await generateDeviceFingerprint();
-      await register(email, username, password, deviceFingerprint, telegramId);
-      
-      toast({
-        title: 'Account Created!',
-        description: 'Please verify your account to continue.',
-      });
-      
-      // Redirect to verification page
-      setLocation('/verify-account');
-    } catch (error: any) {
-      toast({
-        title: 'Registration failed',
-        description: error.message,
-        variant: 'destructive',
-      });
+      await register({ email, username, password });
+      navigate("/app");
+    } catch (err) {
+      setError(errorMessage(err));
     } finally {
-      setLoading(false);
+      setBusy(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-background via-background to-accent/5">
-      <Card className="w-full max-w-md">
-        <CardHeader className="space-y-1">
-          <div className="flex items-center justify-center mb-4">
-            <Bot className="h-12 w-12 text-primary" />
+    <div className="flex min-h-screen flex-col items-center justify-center px-4 py-10">
+      <div className="w-full max-w-md animate-fade-up">
+        <div className="mb-6 flex justify-center">
+          <Logo />
+        </div>
+        <div className="panel p-6 md:p-7">
+          <div className="mb-6">
+            <div className="mb-3 grid h-10 w-10 place-items-center rounded-xl border border-mint-400/20 bg-mint-400/[0.08] text-mint-300">
+              <Sparkles size={18} />
+            </div>
+            <h1 className="font-display text-2xl font-bold text-white">Create your account</h1>
+            <p className="mt-1.5 text-sm text-slate-400">
+              Start with <span className="font-semibold text-mint-300">{signupCredits} free credits</span> — enough to generate and run your first bots.
+            </p>
           </div>
-          <CardTitle className="text-2xl text-center">Create Account</CardTitle>
-          <CardDescription className="text-center">
-            Join TELEBOT CREATOR and start building bots
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="username">Username</Label>
-              <Input
-                id="username"
-                type="text"
-                placeholder="Enter your username"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                required
-                disabled={loading}
-                data-testid="input-username"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="telegramId">Telegram ID</Label>
-              <Input
-                id="telegramId"
-                type="text"
-                placeholder="Your Telegram User ID (e.g., 123456789)"
-                value={telegramId}
-                onChange={(e) => setTelegramId(e.target.value)}
-                required
-                disabled={loading}
-                data-testid="input-telegram-id"
-              />
-              <p className="text-xs text-muted-foreground">
-                Get your ID from our Telegram bot: <a href="https://t.me/zozov1_bot" target="_blank" className="text-primary hover:underline">@zozov1_bot</a>
-              </p>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
+
+          <form onSubmit={submit} className="space-y-4">
+            {error && <ErrorAlert message={error} />}
+            <div>
+              <label htmlFor="email" className="label">Email</label>
+              <input
                 id="email"
                 type="email"
-                placeholder="Enter your email"
+                className="input"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="you@example.com"
+                autoComplete="email"
                 required
-                disabled={loading}
-                data-testid="input-email"
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
+            <div>
+              <label htmlFor="username" className="label">Username</label>
+              <input
+                id="username"
+                className="input"
+                value={username}
+                onChange={(event) => setUsername(event.target.value)}
+                placeholder="botbuilder"
+                autoComplete="username"
+                minLength={3}
+                maxLength={24}
                 required
-                disabled={loading}
-                data-testid="input-password"
               />
+              <p className="mt-1.5 text-xs text-slate-500">3–24 characters: letters, numbers, dots, dashes or underscores.</p>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="confirmPassword">Confirm Password</Label>
-              <Input
-                id="confirmPassword"
-                type="password"
-                placeholder="••••••••"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                required
-                disabled={loading}
-                data-testid="input-confirm-password"
-              />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="password" className="label">Password</label>
+                <input
+                  id="password"
+                  type="password"
+                  className="input"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  placeholder="8+ characters"
+                  autoComplete="new-password"
+                  minLength={8}
+                  required
+                />
+              </div>
+              <div>
+                <label htmlFor="confirm" className="label">Confirm password</label>
+                <input
+                  id="confirm"
+                  type="password"
+                  className="input"
+                  value={confirm}
+                  onChange={(event) => setConfirm(event.target.value)}
+                  placeholder="Repeat password"
+                  autoComplete="new-password"
+                  minLength={8}
+                  required
+                />
+              </div>
             </div>
-            <Button 
-              type="submit" 
-              className="w-full" 
-              disabled={loading}
-              data-testid="button-register"
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Creating account...
-                </>
-              ) : (
-                'Create Account'
-              )}
-            </Button>
+            <button type="submit" className="btn-primary w-full py-3" disabled={busy}>
+              {busy ? <Spinner size={16} /> : <ArrowRight size={16} />}
+              {busy ? "Creating account…" : "Create account"}
+            </button>
+            <p className="text-center text-xs leading-relaxed text-slate-500">
+              By creating an account you agree to the{" "}
+              <Link href="/privacy" className="text-mint-300 hover:text-mint-200">privacy policy</Link>.
+            </p>
           </form>
-        </CardContent>
-        <CardFooter className="flex flex-col space-y-2">
-          <div className="text-sm text-muted-foreground text-center">
-            Already have an account?{' '}
-            <Link href="/login" className="text-primary hover:underline" data-testid="link-login">
-              Login here
+
+          <p className="mt-5 text-center text-sm text-slate-400">
+            Already have an account?{" "}
+            <Link href="/login" className="font-semibold text-mint-300 transition hover:text-mint-200">
+              Sign in
             </Link>
-          </div>
-          <div className="text-xs text-muted-foreground text-center pt-2 border-t">
-            Free plan: 5 bots • Premium: Unlimited bots for ₦1,000
-          </div>
-          <div className="text-xs text-muted-foreground text-center">
-            By creating an account you agree to our{' '}
-            <Link href="/privacy" className="text-primary hover:underline" data-testid="link-privacy">
-              Privacy Policy
-            </Link>
-          </div>
-        </CardFooter>
-      </Card>
+          </p>
+        </div>
+        <div className="mt-5 text-center">
+          <OfficialBotLine url={meta?.officialBot.url} />
+        </div>
+      </div>
     </div>
   );
 }

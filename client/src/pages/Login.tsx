@@ -1,115 +1,94 @@
-import { useState } from 'react';
-import { useLocation } from 'wouter';
-import { useAuth } from '@/contexts/AuthContext';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
-import { useToast } from '@/hooks/use-toast';
-import { Link } from 'wouter';
-import { Bot, Loader2 } from 'lucide-react';
+import { useState, type FormEvent } from "react";
+import { Link, Redirect, useLocation } from "wouter";
+import { ArrowRight, LockKeyhole } from "lucide-react";
+import { Logo } from "../components/Logo";
+import { ErrorAlert, OfficialBotLine, Spinner } from "../components/ui";
+import { useAuth } from "../context/AuthContext";
+import { errorMessage } from "../lib/api";
 
-export default function Login() {
-  const [, setLocation] = useLocation();
-  const { login } = useAuth();
-  const { toast } = useToast();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [loading, setLoading] = useState(false);
+export function LoginPage() {
+  const { user, login, meta, loading } = useAuth();
+  const [, navigate] = useLocation();
+  const [identifier, setIdentifier] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
+  if (!loading && user) return <Redirect to="/app" />;
 
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setError("");
+    setBusy(true);
     try {
-      await login(email, password);
-      toast({
-        title: 'Welcome back!',
-        description: 'You have successfully logged in.',
-      });
-      setLocation('/');
-    } catch (error: any) {
-      toast({
-        title: 'Login failed',
-        description: error.message,
-        variant: 'destructive',
-      });
+      await login(identifier, password);
+      navigate("/app");
+    } catch (err) {
+      setError(errorMessage(err));
     } finally {
-      setLoading(false);
+      setBusy(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-background via-background to-accent/5">
-      <Card className="w-full max-w-md">
-        <CardHeader className="space-y-1">
-          <div className="flex items-center justify-center mb-4">
-            <Bot className="h-12 w-12 text-primary" />
+    <div className="flex min-h-screen flex-col items-center justify-center px-4 py-10">
+      <div className="w-full max-w-md animate-fade-up">
+        <div className="mb-6 flex justify-center">
+          <Logo />
+        </div>
+        <div className="panel p-6 md:p-7">
+          <div className="mb-6">
+            <div className="mb-3 grid h-10 w-10 place-items-center rounded-xl border border-mint-400/20 bg-mint-400/[0.08] text-mint-300">
+              <LockKeyhole size={18} />
+            </div>
+            <h1 className="font-display text-2xl font-bold text-white">Welcome back</h1>
+            <p className="mt-1.5 text-sm text-slate-400">Sign in to manage your bots, files and credits.</p>
           </div>
-          <CardTitle className="text-2xl text-center">Welcome Back</CardTitle>
-          <CardDescription className="text-center">
-            Login to your TELEBOT CREATOR account
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="Enter your email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+
+          <form onSubmit={submit} className="space-y-4">
+            {error && <ErrorAlert message={error} />}
+            <div>
+              <label htmlFor="identifier" className="label">Email or username</label>
+              <input
+                id="identifier"
+                className="input"
+                value={identifier}
+                onChange={(event) => setIdentifier(event.target.value)}
+                placeholder="you@example.com"
+                autoComplete="username"
                 required
-                disabled={loading}
-                data-testid="input-email"
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <Input
+            <div>
+              <label htmlFor="password" className="label">Password</label>
+              <input
                 id="password"
                 type="password"
-                placeholder="••••••••"
+                className="input"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="••••••••"
+                autoComplete="current-password"
                 required
-                disabled={loading}
-                data-testid="input-password"
               />
             </div>
-            <Button 
-              type="submit" 
-              className="w-full" 
-              disabled={loading}
-              data-testid="button-login"
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Logging in...
-                </>
-              ) : (
-                'Login'
-              )}
-            </Button>
+            <button type="submit" className="btn-primary w-full py-3" disabled={busy}>
+              {busy ? <Spinner size={16} /> : <ArrowRight size={16} />}
+              {busy ? "Signing in…" : "Sign in"}
+            </button>
           </form>
-        </CardContent>
-        <CardFooter className="flex flex-col space-y-2">
-          <div className="text-sm text-muted-foreground text-center">
-            Don't have an account?{' '}
-            <Link href="/register" className="text-primary hover:underline" data-testid="link-register">
-              Register here
+
+          <p className="mt-5 text-center text-sm text-slate-400">
+            New to TeleBot Creator?{" "}
+            <Link href="/register" className="font-semibold text-mint-300 transition hover:text-mint-200">
+              Create an account
             </Link>
-          </div>
-          <div className="text-xs text-muted-foreground text-center">
-            <Link href="/privacy" className="hover:text-primary hover:underline" data-testid="link-privacy">
-              Privacy Policy
-            </Link>
-          </div>
-        </CardFooter>
-      </Card>
+          </p>
+        </div>
+        <div className="mt-5 text-center">
+          <OfficialBotLine url={meta?.officialBot.url} />
+        </div>
+      </div>
     </div>
   );
 }
