@@ -227,11 +227,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   });
 
-  app.get('/api/auth/me', requireAuth, async (req, res) => {
+  app.get('/api/auth/me', async (req, res) => {
     try {
-      const user = await storage.getUser(req.session.userId!);
+      if (!req.session.userId) {
+        return res.json(null);
+      }
+
+      const user = await storage.getUser(req.session.userId);
       if (!user) {
-        return res.status(404).json({ error: 'User not found' });
+        return res.json(null);
       }
 
       const { password: _, ...userWithoutPassword } = user;
@@ -371,6 +375,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error('Verification error:', error);
       res.status(500).json({ error: 'Failed to verify account' });
     }
+  });
+
+  // Public maintenance status (used by the client to show the maintenance page to all users)
+  app.get('/api/maintenance/status', (req, res) => {
+    res.json({
+      enabled: storage.isMaintenanceMode(),
+      message: storage.getMaintenanceMessage(),
+    });
   });
 
   // Apply maintenance mode check to all non-admin/auth routes

@@ -118,7 +118,7 @@ function Router() {
           return;
         }
 
-        const response = await fetch('/api/admin/maintenance', {
+        const response = await fetch('/api/maintenance/status', {
           credentials: 'include'
         });
 
