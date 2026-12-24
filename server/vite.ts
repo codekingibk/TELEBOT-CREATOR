@@ -16,8 +16,10 @@ export function log(message: string, source = "express") {
 
 export async function setupVite(app: Express, server: Server) {
   // Dev-only dependencies are loaded lazily so production installs can omit devDependencies.
+  // A computed URL keeps esbuild from bundling vite.config.ts (and its dev-only imports) into the server.
+  const viteConfigUrl = new URL("../vite.config.ts", import.meta.url).href;
   const [{ createServer: createViteServer, createLogger }, { default: viteConfig }, { nanoid }] =
-    await Promise.all([import("vite"), import("../vite.config"), import("nanoid")]);
+    await Promise.all([import("vite"), import(viteConfigUrl), import("nanoid")]);
 
   const viteLogger = createLogger();
 
