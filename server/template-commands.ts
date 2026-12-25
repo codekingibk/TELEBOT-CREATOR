@@ -188,32 +188,108 @@ async function fetchWeather(city) {
   }
 }
 
-async function askAi(prompt) {
-  const endpoint = process.env.AI_BASE_URL || config.aiEndpoint || FALLBACK_AI_URL;
+const QASIM_AI_BASE = "https://api.qasimdev.dpdns.org";
+const QASIM_AI_KEY = "qasim-dev";
+const AI_SYSTEM_PROMPT =
+  "You are a helpful, concise Telegram assistant. Answer in plain text under 1200 characters. Do not use markdown tables. " +
+  "The transport deletes double-quote, apostrophe, < and > characters, so write __Q__ for a double quote, __A__ for an apostrophe, __L__ for < and __G__ for >.";
+
+function decodeAiText(text) {
+  return String(text || "")
+    .replace(/__Q__/g, '"')
+    .replace(/__A__/g, "'")
+    .replace(/__L__/g, "<")
+    .replace(/__G__/g, ">");
+}
+
+function fetchWithTimeout(url, options, timeoutMs) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 25000);
-  try {
-    const response = await fetch(endpoint, {
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  return fetch(url, Object.assign({}, options, { signal: controller.signal })).finally(() => clearTimeout(timer));
+}
+
+function pickQasimText(data) {
+  if (data && data.success === false) throw new Error(String(data.error || "provider error").slice(0, 120));
+  const d = data && data.data ? data.data : data;
+  const value = d ? (d.result || d.response || d.text) : null;
+  if (typeof value !== "string" || !value.trim()) throw new Error("empty response");
+  return decodeAiText(value.trim()).slice(0, 3500);
+}
+
+async function askQasimPost(pathAndQuery, text, timeoutMs) {
+  const response = await fetchWithTimeout(
+    QASIM_AI_BASE + pathAndQuery,
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: text }) },
+    timeoutMs
+  );
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error("HTTP " + response.status + (data && typeof data.error === "string" ? " " + data.error.slice(0, 80) : ""));
+  return pickQasimText(data);
+}
+
+async function askQasimGet(pathAndQuery, timeoutMs) {
+  const response = await fetchWithTimeout(QASIM_AI_BASE + pathAndQuery, { method: "GET" }, timeoutMs);
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error("HTTP " + response.status + (data && typeof data.error === "string" ? " " + data.error.slice(0, 80) : ""));
+  return pickQasimText(data);
+}
+
+async function askOpenAiCompatible(endpoint, messages, timeoutMs) {
+  const response = await fetchWithTimeout(
+    endpoint,
+    {
       method: "POST",
-      signal: controller.signal,
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: "openai",
-        private: true,
-        messages: [
-          { role: "system", content: "You are a helpful, concise Telegram assistant. Answer in plain text under 1200 characters. Do not use markdown tables." },
-          { role: "user", content: String(prompt).slice(0, 2000) },
-        ],
-      }),
-    });
-    if (!response.ok) throw new Error("AI request failed with status " + response.status);
-    const data = await response.json();
-    const content = data && data.choices && data.choices[0] && data.choices[0].message ? data.choices[0].message.content : "";
-    if (typeof content !== "string" || !content.trim()) throw new Error("AI returned an empty response");
-    return content.trim().slice(0, 3500);
-  } finally {
-    clearTimeout(timer);
+      body: JSON.stringify({ model: "openai", private: true, messages: messages }),
+    },
+    timeoutMs
+  );
+  if (!response.ok) throw new Error("HTTP " + response.status);
+  const data = await response.json();
+  const content = data && data.choices && data.choices[0] && data.choices[0].message ? data.choices[0].message.content : "";
+  if (typeof content !== "string" || !content.trim()) throw new Error("empty response");
+  return decodeAiText(content.trim()).slice(0, 3500);
+}
+
+// Free multi-provider AI chain. Runs inside the generated bot so it works even
+// when exported, with AI_BASE_URL reserved for explicit overrides (local mocks).
+async function askAi(prompt) {
+  const question = String(prompt || "").trim().slice(0, 2000);
+  if (!question) return "";
+  const key = encodeURIComponent(QASIM_AI_KEY);
+  const qasimPrompt = AI_SYSTEM_PROMPT + "\n\nUser question: " + question;
+  const messages = [
+    { role: "system", content: AI_SYSTEM_PROMPT },
+    { role: "user", content: question },
+  ];
+  const explicit = String(process.env.AI_BASE_URL || "").trim();
+  const configured = String(config.aiEndpoint || "").trim();
+  const override = explicit || (configured && configured !== FALLBACK_AI_URL ? configured : "");
+  const attempts = [];
+  if (override) {
+    attempts.push({ name: "override", run: (timeoutMs) => askOpenAiCompatible(override, messages, timeoutMs) });
   }
+  attempts.push(
+    { name: "qasim-groq", run: (timeoutMs) => askQasimPost("/api/groq/ai?apiKey=" + key, qasimPrompt, timeoutMs) },
+    { name: "qasim-qwen", run: (timeoutMs) => askQasimPost("/api/groq/advanced?apiKey=" + key + "&model=qwen%2Fqwen3.8-27b", qasimPrompt, timeoutMs) },
+    { name: "qasim-openrouter", run: (timeoutMs) => askQasimGet("/api/openrouter/qwen?apiKey=" + key + "&text=" + encodeURIComponent(qasimPrompt), timeoutMs) },
+    { name: "qasim-gemini", run: (timeoutMs) => askQasimGet("/api/gemini/flash?apiKey=" + key + "&text=" + encodeURIComponent(qasimPrompt), timeoutMs) },
+    { name: "qasim-kimi", run: (timeoutMs) => askQasimPost("/api/kimi/ai?apiKey=" + key, qasimPrompt, timeoutMs) },
+    { name: "pollinations", run: (timeoutMs) => askOpenAiCompatible(FALLBACK_AI_URL, messages, timeoutMs) }
+  );
+  const deadline = Date.now() + 27000;
+  const errors = [];
+  for (const attempt of attempts) {
+    const remaining = deadline - Date.now();
+    if (remaining < 1500) break;
+    try {
+      const answer = await attempt.run(Math.min(remaining, 11000));
+      if (answer && answer.trim()) return answer;
+    } catch (error) {
+      errors.push(attempt.name + ": " + (error && error.message ? error.message : String(error)));
+    }
+  }
+  throw new Error(errors.join("; ") || "no AI provider available");
 }
 
 /* --------------------------------- handlers --------------------------------- */

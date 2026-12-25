@@ -45,10 +45,10 @@ function flattenMessages(messages: LlmMessage[]): string {
 
 // GET-based fallbacks carry the prompt in the query string, so keep both the
 // opening instructions and the latest request when the prompt is very long.
-function queryPrompt(prompt: string, limit = 11000): string {
+function queryPrompt(prompt: string, limit = 4200): string {
   if (prompt.length <= limit) return prompt;
-  const head = prompt.slice(0, 3500);
-  const tail = prompt.slice(-(limit - 3500 - 20));
+  const head = prompt.slice(0, 1600);
+  const tail = prompt.slice(-(limit - 1600 - 20));
   return `${head}\n\n[...]\n\n${tail}`;
 }
 
@@ -129,6 +129,17 @@ export async function chatCompletion(
             url("/api/groq/advanced", "&model=qwen%2Fqwen3.8-27b"),
             { text: prompt },
             (d) => d?.data?.result ?? d?.result,
+            deadline
+          ),
+      },
+      {
+        name: "qasim-openrouter",
+        run: () =>
+          qasimProvider(
+            "qasim-openrouter",
+            url("/api/openrouter/qwen", `&text=${encodeURIComponent(queryPrompt(prompt))}`),
+            null,
+            (d) => d?.data?.result ?? d?.result ?? d?.data?.response ?? d?.response,
             deadline
           ),
       },

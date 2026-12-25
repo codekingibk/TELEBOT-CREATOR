@@ -30,6 +30,7 @@ export const config = {
   qasimApiBase: qasimBase(process.env.QASIM_API_BASE),
   qasimApiKey: (process.env.QASIM_API_KEY || "qasim-dev").trim(),
   aiBaseUrl: (process.env.AI_BASE_URL || "https://text.pollinations.ai/openai").trim(),
+  aiBaseUrlExplicit: Boolean((process.env.AI_BASE_URL || "").trim()),
   aiModel: (process.env.AI_MODEL || "openai").trim(),
   aiApiKey: (process.env.AI_API_KEY || "").trim(),
   aiPlanner: (process.env.AI_PLANNER || "on").trim().toLowerCase() !== "off",

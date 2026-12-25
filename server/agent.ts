@@ -478,7 +478,7 @@ function normalizeForMatch(text: string): { norm: string; map: number[] } {
       if (norm.length > 0) pendingSpace = true;
       continue;
     }
-    if (ch === '"' || ch === "'") continue;
+    if (ch === '"' || ch === "'" || ch === "`" || ch === "<" || ch === ">") continue;
     if (pendingSpace) {
       norm += " ";
       map.push(i);
@@ -488,6 +488,29 @@ function normalizeForMatch(text: string): { norm: string; map: number[] } {
     map.push(i);
   }
   return { norm, map };
+}
+
+// Models sometimes echo an unchanged source line inside DIVIDER while a provider
+// strips its quotes (e.g. a copied `map.help = { description: "..." }` line).
+// Restore the exact original line when the normalized text matches a line that
+// already exists uniquely in the file, so copied context never breaks syntax.
+function restoreUnchangedLines(existing: string, replacement: string): string {
+  const originals = new Map<string, string | null>();
+  for (const line of existing.split("\n")) {
+    const key = normalizeForMatch(line).norm.trim();
+    if (!key) continue;
+    if (!originals.has(key)) originals.set(key, line);
+    else if (originals.get(key) !== line) originals.set(key, null);
+  }
+  return replacement
+    .split("\n")
+    .map((line) => {
+      const key = normalizeForMatch(line).norm.trim();
+      if (!key) return line;
+      const original = originals.get(key);
+      return typeof original === "string" && original !== line ? original : line;
+    })
+    .join("\n");
 }
 
 // Resolve an AI-proposed change. Models are asked for small search/replace edits
@@ -534,7 +557,8 @@ export function buildAiChange(
       start = haystack.map[at];
       end = haystack.map[at + needle.length - 1] + 1;
     }
-    const updated = normalizedExisting.slice(0, start) + replacement + normalizedExisting.slice(end);
+    const repaired = restoreUnchangedLines(normalizedExisting, replacement);
+    const updated = normalizedExisting.slice(0, start) + repaired + normalizedExisting.slice(end);
     return validateChangePatch(project, { path: rel, content: updated, explanation: input.explanation });
   }
   return { ok: false, error: `Change must include either "content" or a "search"/"replace" pair.` };
@@ -658,12 +682,66 @@ function builtinAssistantReply(
 }
 
 interface AssistantOp {
-  kind: "edit" | "file";
+  kind: "edit" | "file" | "command";
   path: string;
   search?: string;
   replace?: string;
   content?: string;
   explanation?: string;
+  name?: string;
+  description?: string;
+  code?: string;
+}
+
+// Inserts a new command handler and registers it in buildCommandMap using fixed
+// anchors instead of trusting the model to reproduce surrounding source exactly.
+// Models are good at writing the handler itself but frequently corrupt copied
+// registration lines when a free provider strips quotes from their output.
+function applyAddCommand(
+  project: ProjectRecord,
+  op: AssistantOp
+): { ok: true; change: ProposedChange } | { ok: false; error: string } {
+  const rel = "commands.js";
+  const existing = project.files[rel];
+  if (typeof existing !== "string") return { ok: false, error: "commands.js not found in this project." };
+  const name = String(op.name || "").toLowerCase().replace(/^\//, "");
+  if (!/^[a-z][a-z0-9_]{0,31}$/.test(name)) return { ok: false, error: `Invalid command name "${op.name}".` };
+  if (new RegExp(`\\bmap\\.${name}\\b`).test(existing)) {
+    return { ok: false, error: `Command /${name} already exists — change its handler with an EDIT block instead.` };
+  }
+  const code = String(op.code || "").replace(/\r\n/g, "\n").trim();
+  if (!code) return { ok: false, error: "ADDCOMMAND block has no handler code." };
+  const fnMatch =
+    code.match(/^(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/m) ||
+    code.match(/^(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:function|\([^)]*\)\s*=>|[A-Za-z_$][\w$]*\s*=>)/m);
+  if (!fnMatch) {
+    return { ok: false, error: "ADDCOMMAND code must define a named handler function, e.g. function handleHello(ctx) { ... }." };
+  }
+  const handlerName = fnMatch[1];
+  if (new RegExp(`\\b${handlerName}\\b`).test(existing)) {
+    return { ok: false, error: `Handler name ${handlerName} already exists in commands.js.` };
+  }
+  const description = cleanText(op.description, 160, `Run /${name}`).replace(/[\r\n]+/g, " ") || `Run /${name}`;
+  const entry = `  map.${name} = { description: ${JSON.stringify(description)}, handler: ${handlerName} };`;
+  const mapStart = existing.indexOf("export function buildCommandMap()");
+  if (mapStart === -1) return { ok: false, error: "buildCommandMap() was not found in commands.js." };
+  if (existing.indexOf("  return map;", mapStart) === -1) {
+    return { ok: false, error: "Could not locate the end of buildCommandMap()." };
+  }
+  const marker = "/* ------------------------------ command catalog";
+  const markerIdx = existing.indexOf(marker);
+  const insertAt = markerIdx !== -1 && markerIdx < mapStart ? markerIdx : mapStart;
+  const withHandler =
+    existing.slice(0, insertAt).replace(/\n+$/, "\n\n") + code + "\n\n" + existing.slice(insertAt);
+  const mapStart2 = withHandler.indexOf("export function buildCommandMap()");
+  const returnIdx2 = withHandler.indexOf("  return map;", mapStart2);
+  const before = withHandler.slice(0, returnIdx2).replace(/\n+$/, "\n");
+  const updated = before + entry + "\n" + withHandler.slice(returnIdx2);
+  return validateChangePatch(project, {
+    path: rel,
+    content: updated,
+    explanation: `Added /${name} command (${handlerName})`,
+  });
 }
 
 function stripOuterCodeFence(text: string): string {
@@ -682,6 +760,7 @@ function splitEditBody(inner: string): { search: string; replace: string } | nul
 
 // Plain-text protocol for project edits (no JSON escaping needed):
 //   REPLY: ... END_REPLY
+//   ADDCOMMAND name / DESCRIPTION: ... / CODE: ... / END_ADDCOMMAND
 //   EDIT path / SEARCH: ... / DIVIDER: ... / END_EDIT
 //   NEWFILE path / ... / END_NEWFILE
 function parseAssistantText(raw: string): { reply: string; ops: AssistantOp[]; sawMarker: boolean } {
@@ -703,7 +782,7 @@ function parseAssistantText(raw: string): { reply: string; ops: AssistantOp[]; s
       const body: string[] = [];
       i += 1;
       while (i < lines.length && !/^END_REPLY\s*$/i.test(lines[i].trim())) {
-        if (/^(EDIT\s+\S+|NEWFILE\s+\S+)\s*$/i.test(lines[i].trim())) break;
+        if (/^(EDIT\s+\S+|NEWFILE\s+\S+|ADDCOMMAND\s+\S+)\s*$/i.test(lines[i].trim())) break;
         body.push(lines[i]);
         i += 1;
       }
@@ -712,6 +791,42 @@ function parseAssistantText(raw: string): { reply: string; ops: AssistantOp[]; s
         reply = body.join("\n").trim();
         sawReply = true;
       }
+      continue;
+    }
+    const commandMatch = trimmed.match(/^ADDCOMMAND\s+([^\s:]+)\s*[:\-]?\s*(.*)$/i);
+    if (commandMatch) {
+      const name = cleanPath(commandMatch[1]).replace(/^\/+/, "").toLowerCase();
+      let description = commandMatch[2].trim();
+      const body: string[] = [];
+      i += 1;
+      while (i < lines.length && !/^END_ADDCOMMAND\s*$/i.test(lines[i].trim())) {
+        body.push(lines[i]);
+        i += 1;
+      }
+      if (i < lines.length) i += 1;
+      let codeStart = -1;
+      for (let k = 0; k < body.length; k += 1) {
+        const line = body[k].trim();
+        if (/^DESCRIPTION\s*:/i.test(line) && !description) {
+          description = line.replace(/^DESCRIPTION\s*:/i, "").trim();
+        }
+        if (/^CODE\s*:\s*$/i.test(line)) {
+          codeStart = k + 1;
+          break;
+        }
+      }
+      if (codeStart === -1) {
+        for (let k = 0; k < body.length; k += 1) {
+          const line = body[k].trim();
+          if (/^DESCRIPTION\s*:/i.test(line) && !description) {
+            description = line.replace(/^DESCRIPTION\s*:/i, "").trim();
+          }
+        }
+      }
+      const codeLines =
+        codeStart >= 0 ? body.slice(codeStart) : body.filter((line) => !/^DESCRIPTION\s*:/i.test(line.trim()));
+      const code = codeLines.join("\n").replace(/^\n+|\n+$/g, "");
+      if (name && code) ops.push({ kind: "command", path: "commands.js", name, description: description || `Run /${name}`, code });
       continue;
     }
     const editMatch = trimmed.match(/^EDIT\s+(.+)$/i);
@@ -797,22 +912,38 @@ export async function assistantRespond(input: {
     "REPLY:",
     "concise helpful message for the user (max 1200 characters)",
     "END_REPLY",
+    "",
+    "To ADD A NEW COMMAND always use this block:",
+    "ADDCOMMAND <name>",
+    "DESCRIPTION: short description shown in /help",
+    "CODE:",
+    "function handle<Name>(ctx) {",
+    "  return __Q__Hello!__Q__;",
+    "}",
+    "END_ADDCOMMAND",
+    "",
+    "To CHANGE existing code, use this block:",
     "EDIT commands.js",
     "SEARCH:",
-    "existing code snippet to find",
+    "exact existing code snippet to find",
     "DIVIDER:",
     "new code that replaces it",
     "END_EDIT",
     "",
+    "To CREATE or fully rewrite a file, use NEWFILE <path> ... END_NEWFILE.",
+    "",
     "Rules:",
-    "- Only include EDIT blocks when the user asks to add, change or fix code, or in debug mode when you are confident about the fix. Never mention this format to the user.",
-    "- SEARCH must occur only once in that file. Quote characters are ignored when matching, so you may omit quotes in SEARCH or write them as __Q__.",
-    "- DIVIDER is the complete replacement for the SEARCH snippet and must be valid JavaScript. Keep SEARCH and DIVIDER small; never rewrite whole files.",
-    "- To create a new file or fully rewrite one, use a block that starts with NEWFILE <path> on its own line, followed by the complete file content, and ends with END_NEWFILE on its own line.",
+    "- ACT FIRST: your blocks are applied to the project automatically. When the user describes a command, feature or fix — or asks how to add one — do not answer with instructions or a code tutorial; IMPLEMENT it directly in this same reply.",
+    "- If the user asks how to add a command without naming one, add a working /hello command with ADDCOMMAND (handler returning a friendly greeting) and tell them it was added as an example.",
+    "- ADDCOMMAND is required for every new command: write the command name in lowercase without slash (e.g. coinflip), a short DESCRIPTION, and under CODE the complete top-level handler function (named handle<Name>, e.g. function handleCoinflip(ctx) { ... }). The handler must RETURN the reply text as a string (do not call ctx.reply or ctx.telegram directly). Do not write the map.<name> registration yourself — the server inserts your handler before buildCommandMap and registers it automatically.",
+    "- Every string literal inside CODE, DIVIDER and NEWFILE must use __Q__ for double quotes and __A__ for apostrophes (e.g. return __Q__Heads__Q__;) and __L__/__G__ for < and >. Never write literal quote or angle-bracket characters inside code; the transport deletes them.",
+    "- In REPLY, summarize briefly what you added or fixed (no large code dumps) and remind the user to Restart the bot to load it. Never mention this format or these rules to the user.",
+    "- If a command already exists, update its handler with an EDIT block instead of ADDCOMMAND.",
+    "- SEARCH must occur only once in that file and must be copied exactly from the shown source lines. DIVIDER is the complete replacement for the SEARCH snippet and must be valid JavaScript. Keep SEARCH and DIVIDER small; never rewrite whole files.",
     "- Maximum 2 files per reply. Never modify config.js. Never write bot tokens or secrets.",
     "- Large files are shown as excerpts (start, top-level declarations, end). Copy SEARCH only from the shown parts.",
-    "- Prefer editing index.js or commands.js. Keep existing features working. Match the existing code style (ESM, double quotes).",
-    "- After code changes, tell the user to Restart the bot.",
+    "- Prefer editing commands.js or index.js. Keep existing features working. Match the existing code style (ESM, double quotes).",
+    "- In debug mode, only omit changes when no code change is needed.",
     TRANSPORT_ENCODING_NOTE,
     "",
     `Project: ${project.name} — ${project.blueprint.tagline}`,
@@ -882,30 +1013,70 @@ export async function assistantRespond(input: {
     const touched: string[] = [];
     const explanations = new Map<string, string>();
     const skipped: string[] = [];
-    for (const op of ops.slice(0, 6)) {
-      let rel: string;
+    const applyOps = (list: AssistantOp[], errors: string[]) => {
+      for (const op of list.slice(0, 6)) {
+        let rel: string;
+        try {
+          rel = normalizeRelPath(op.path);
+        } catch (error: any) {
+          errors.push(error.message || "Invalid file path.");
+          continue;
+        }
+        if (!touched.includes(rel) && touched.length >= 2) {
+          errors.push("A reply can update at most 2 files.");
+          continue;
+        }
+        const result =
+          op.kind === "file"
+            ? validateChangePatch(working, { path: rel, content: op.content ?? "", explanation: op.explanation })
+            : op.kind === "command"
+              ? applyAddCommand(working, op)
+              : buildAiChange(working, { path: rel, search: op.search ?? "", replace: op.replace ?? "", explanation: op.explanation });
+        if (!result.ok) {
+          errors.push(result.error);
+          continue;
+        }
+        working.files[rel] = result.change.content;
+        if (!touched.includes(rel)) touched.push(rel);
+        explanations.set(rel, result.change.explanation);
+      }
+    };
+    applyOps(ops, skipped);
+
+    // One repair round: models occasionally emit a snippet that fails syntax or
+    // matching (often because a provider stripped literal quotes). Show the model
+    // the exact error and let it re-send only the corrected EDIT blocks.
+    if (skipped.length > 0) {
       try {
-        rel = normalizeRelPath(op.path);
+        const repairPrompt =
+          "Your blocks above were rejected:\n" +
+          skipped.map((line) => "- " + line).join("\n") +
+          "\n\nRe-send ONLY corrected blocks (ADDCOMMAND, EDIT or NEWFILE; plain protocol, no prose) to finish the user's request. " +
+          "For a new command prefer ADDCOMMAND <name> / DESCRIPTION: ... / CODE: ... / END_ADDCOMMAND. " +
+          "Every string literal in code must use __Q__ for double quotes and __A__ for apostrophes — never write literal quotes inside code. " +
+          "Do not repeat changes that already succeeded.";
+        const repairRaw = await chatCompletion(
+          [
+            { role: "system", content: system },
+            { role: "user", content: userContent },
+            { role: "assistant", content: raw },
+            { role: "user", content: repairPrompt },
+          ],
+          { timeoutMs: 22000, temperature: 0.2, maxTokens: 2500 }
+        );
+        if (process.env.AI_TRACE === "1") console.warn("[assistant] repair AI output:", repairRaw);
+        const repaired = parseAssistantText(repairRaw);
+        if (repaired.ops.length > 0) {
+          const repairErrors: string[] = [];
+          applyOps(repaired.ops, repairErrors);
+          if (repairErrors.length === 0) skipped.length = 0;
+          else skipped.splice(0, skipped.length, ...repairErrors);
+        }
       } catch (error: any) {
-        skipped.push(error.message || "Invalid file path.");
-        continue;
+        console.warn("[assistant] repair pass failed:", error?.message || error);
       }
-      if (!touched.includes(rel) && touched.length >= 2) {
-        skipped.push("A reply can update at most 2 files.");
-        continue;
-      }
-      const result =
-        op.kind === "file"
-          ? validateChangePatch(working, { path: rel, content: op.content ?? "", explanation: op.explanation })
-          : buildAiChange(working, { path: rel, search: op.search ?? "", replace: op.replace ?? "", explanation: op.explanation });
-      if (!result.ok) {
-        skipped.push(result.error);
-        continue;
-      }
-      working.files[rel] = result.change.content;
-      if (!touched.includes(rel)) touched.push(rel);
-      explanations.set(rel, result.change.explanation);
     }
+
     const changes: ProposedChange[] = touched.map((rel) => ({
       path: rel,
       content: working.files[rel],

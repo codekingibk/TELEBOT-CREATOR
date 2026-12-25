@@ -12,8 +12,8 @@ interface AITabProps {
 }
 
 const CHAT_SUGGESTIONS = [
+  "Add a /hello command that replies with a friendly greeting",
   "Explain what commands.js does in this project",
-  "How do I add a new command?",
   "Summarise the features of this bot",
   "What happens when I press Start?",
 ];
@@ -148,7 +148,7 @@ export function AITab({ project, refreshProject }: AITabProps) {
           </span>
           <div>
             <p className="font-display text-sm font-semibold text-white">Project assistant</p>
-            <p className="text-[11px] text-slate-500">Reads this bot's files{project.status === "error" ? " and error state" : ""} — proposes patches you control</p>
+            <p className="text-[11px] text-slate-500">Reads this bot's files{project.status === "error" ? " and error state" : ""} — adds commands and fixes automatically</p>
           </div>
         </div>
 
@@ -190,7 +190,7 @@ export function AITab({ project, refreshProject }: AITabProps) {
           {user?.isAdmin ? "Admin — unlimited, no charge" : `${cost} credit${cost === 1 ? "" : "s"} per ${mode === "debug" ? "debug" : "assistant"} reply · free if the AI provider is offline`}
         </span>
         <span className="hidden sm:inline">•</span>
-        <span>Patches never touch config.js and are syntax-checked before applying.</span>
+        <span>Patches are syntax-checked and applied automatically · config.js is never touched</span>
       </div>
 
       <div className="max-h-[52vh] min-h-[280px] overflow-y-auto p-4">
@@ -206,7 +206,7 @@ export function AITab({ project, refreshProject }: AITabProps) {
             emptyDescription={
               mode === "debug"
                 ? "Describe the problem or simply send a message. The assistant reads your files and recent runner logs, then proposes validated fixes."
-                : "Ask how the generated files work or request a new command. When the AI suggests a file change, you decide whether to apply it."
+                : "Describe a command or feature you want — for example “add a /hello command that replies with a greeting” — and the assistant writes it into your bot files automatically."
             }
             suggestions={mode === "debug" ? DEBUG_SUGGESTIONS : CHAT_SUGGESTIONS}
             onSuggestion={(text) => void send(text)}

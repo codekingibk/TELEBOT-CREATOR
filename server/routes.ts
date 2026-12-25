@@ -683,18 +683,45 @@ export function createApiRouter(): Router {
         logs: project ? getLogs(project.id) : [],
       });
 
+      // Project assistant patches are syntax-checked by validateChangePatch; apply
+      // them immediately so describing a command is enough to add it. A change that
+      // fails validation or writing stays pending (the old manual Apply flow).
+      const messageChanges: NonNullable<ChatMessageRecord["changes"]> = [];
+      if (project) {
+        for (const change of result.changes) {
+          const validated = validateChangePatch(project, change);
+          if (validated.ok) {
+            try {
+              const file = await writeProjectFile(project, validated.change.path, validated.change.content);
+              messageChanges.push({
+                id: randomUUID(),
+                path: file.path,
+                content: file.content,
+                explanation: validated.change.explanation,
+                status: "applied",
+              });
+              await addActivity("file", `Applied AI patch to ${file.path} in "${project.name}"`, user.id, project.id, false);
+              broadcastProject(project.id, { type: "file", action: "applied", path: file.path });
+              continue;
+            } catch (error: any) {
+              console.warn("[ai] auto-apply failed:", error.message);
+            }
+          }
+          messageChanges.push({
+            id: randomUUID(),
+            path: change.path,
+            content: change.content,
+            explanation: change.explanation,
+            status: "pending",
+          });
+        }
+      }
       const assistantMessage: ChatMessageRecord = {
         id: randomUUID(),
         role: "assistant",
         content: result.reply,
         createdAt: new Date().toISOString(),
-        changes: result.changes.map((change) => ({
-          id: randomUUID(),
-          path: change.path,
-          content: change.content,
-          explanation: change.explanation,
-          status: "pending" as const,
-        })),
+        changes: messageChanges,
       };
       conversation.messages.push(assistantMessage);
       await saveConversation(conversation);

@@ -260,15 +260,18 @@ export async function startProject(project: ProjectRecord): Promise<void> {
     }
     appendLog(project.id, `[runner] starting ${project.name}...`);
     await setStatus(project, "starting", { lastError: null });
+    const botEnv: Record<string, string> = {
+      BOT_TOKEN: project.token,
+      OWNER_ID: project.ownerId,
+      BOT_NAME: project.name,
+      TELEGRAM_API_BASE: config.telegramApiBase,
+    };
+    // Only override the bot's built-in AI provider chain when the server operator
+    // explicitly configured an endpoint (local tests/dev). Production bots use the chain.
+    if (config.aiBaseUrlExplicit) botEnv.AI_BASE_URL = config.aiBaseUrl;
     const child = spawn(process.execPath, ["index.js"], {
       cwd: projectDir(project.id),
-      env: childEnv({
-        BOT_TOKEN: project.token,
-        OWNER_ID: project.ownerId,
-        BOT_NAME: project.name,
-        TELEGRAM_API_BASE: config.telegramApiBase,
-        AI_BASE_URL: config.aiBaseUrl,
-      }),
+      env: childEnv(botEnv),
       windowsHide: true,
       stdio: ["ignore", "pipe", "pipe"],
     });
