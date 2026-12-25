@@ -1,6 +1,6 @@
 import { Telegraf } from "telegraf";
 import { message } from "telegraf/filters";
-import { chatCompletion } from "./ai";
+import { chatCompletion, TRANSPORT_ENCODING_NOTE } from "./ai";
 import { config } from "./config";
 import { state, getPersistenceMode } from "./store";
 import { CAPABILITIES } from "./agent";
@@ -66,7 +66,8 @@ async function askOfficialAi(prompt: string): Promise<string> {
           `Pricing: generation ${settings.generationCost} credits, chat ${settings.chatCost}, debug ${settings.debugCost}; new accounts get ${settings.signupCredits} credits. ` +
           "Supported bot capabilities: " + CAPABILITIES.map((c) => c.label).join(", ") + ". " +
           "Answer helpfully and concisely in plain text (max 900 characters). If asked for your Telegram ID or user ID, tell them to use /id. " +
-          "Do not claim to perform actions on the website.",
+          "Do not claim to perform actions on the website. " +
+          TRANSPORT_ENCODING_NOTE,
       },
       { role: "user", content: prompt.slice(0, 1200) },
     ],

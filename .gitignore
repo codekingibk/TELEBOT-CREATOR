@@ -9,3 +9,5 @@ generated-bots
 *.log
 .DS_Store
 .local-e2e
+.vercel
+.env*

@@ -4,6 +4,11 @@ import path from "path";
 
 const isProd = process.env.NODE_ENV === "production";
 
+function qasimBase(value: string | undefined): string {
+  const raw = (value ?? "https://api.qasimdev.dpdns.org").trim().replace(/\/+$/, "");
+  return /^(off|none|disabled|false)$/i.test(raw) ? "" : raw;
+}
+
 if (!process.env.SESSION_SECRET) {
   console.warn("SESSION_SECRET is not set — using a random per-process secret.");
 }
@@ -22,6 +27,8 @@ export const config = {
   officialBotUrl: "https://t.me/Telebot_officialBot",
   workspaceDir: path.resolve(process.env.BOT_WORKSPACE || path.join(process.cwd(), "generated-bots")),
   dataDir: path.resolve(process.env.DATA_DIR || path.join(process.cwd(), ".data")),
+  qasimApiBase: qasimBase(process.env.QASIM_API_BASE),
+  qasimApiKey: (process.env.QASIM_API_KEY || "qasim-dev").trim(),
   aiBaseUrl: (process.env.AI_BASE_URL || "https://text.pollinations.ai/openai").trim(),
   aiModel: (process.env.AI_MODEL || "openai").trim(),
   aiApiKey: (process.env.AI_API_KEY || "").trim(),

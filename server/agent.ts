@@ -3,7 +3,7 @@ import { randomBytes } from "crypto";
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { chatCompletion, extractJsonObject, redactSecrets, type LlmMessage } from "./ai";
+import { chatCompletion, extractJsonObject, redactSecrets, TRANSPORT_ENCODING_NOTE, type LlmMessage } from "./ai";
 import { config } from "./config";
 import { listProjectFiles, normalizeRelPath } from "./files";
 import { state, type Blueprint, type ChatMessageRecord, type CustomCommand, type FaqItem, type ProjectRecord } from "./store";
@@ -207,7 +207,9 @@ export async function planBlueprint(input: { name: string; description: string; 
         '"faq": [{"question": string, "answer": string}]}. ' +
         "Pick 1-6 relevant capabilities, 0-4 custom commands with genuinely useful canned replies, and 2-4 FAQ entries. " +
         "Custom command names must not be: start, help, id, note, notes, delnote, weather, joke, quote, calc, remind, reminders, poll, faq, ask, admin, broadcast. " +
-        "Never include secrets in the output.\n\nCapability catalog:\n" +
+        "Never include secrets in the output.\n\n" +
+        TRANSPORT_ENCODING_NOTE +
+        "\n\nCapability catalog:\n" +
         catalog,
     },
     {
@@ -217,6 +219,7 @@ export async function planBlueprint(input: { name: string; description: string; 
   ];
   try {
     const raw = await chatCompletion(messages, { timeoutMs: 22000, temperature: 0.5, maxTokens: 1000 });
+    if (process.env.AI_TRACE === "1") console.warn("[planner] raw AI output:", raw);
     const parsed = extractJsonObject(raw);
     if (!parsed) throw new Error("planner returned no JSON");
     return normalizeBlueprint(parsed, input);
@@ -459,16 +462,147 @@ export function validateChangePatch(
   };
 }
 
-function projectFileSummary(project: ProjectRecord, maxPerFile = 18000, maxTotal = 52000): string {
+// Tolerant matcher for AI search snippets: collapses whitespace runs and ignores
+// quote characters, while mapping every normalized character back to its original
+// offset so the exact source span can be replaced. Models often drop the double
+// quotes around JS strings when embedding code inside JSON.
+function normalizeForMatch(text: string): { norm: string; map: number[] } {
+  let norm = "";
+  const map: number[] = [];
+  let pendingSpace = false;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (/\s/.test(ch)) {
+      if (norm.length > 0) pendingSpace = true;
+      continue;
+    }
+    if (ch === '"' || ch === "'") continue;
+    if (pendingSpace) {
+      norm += " ";
+      map.push(i);
+      pendingSpace = false;
+    }
+    norm += ch;
+    map.push(i);
+  }
+  return { norm, map };
+}
+
+// Resolve an AI-proposed change. Models are asked for small search/replace edits
+// (cheap, reliable) but full-file content and the common alias keys are accepted.
+export function buildAiChange(
+  project: ProjectRecord,
+  input: { path?: unknown; content?: unknown; search?: unknown; replace?: unknown; explanation?: unknown }
+): { ok: true; change: ProposedChange } | { ok: false; error: string } {
+  if (typeof input.content === "string" && input.content.trim()) {
+    return validateChangePatch(project, input);
+  }
+  const rawSearch = (input as any).search ?? (input as any).old ?? (input as any).oldText ?? (input as any).find;
+  const rawReplace = (input as any).replace ?? (input as any).new ?? (input as any).newText ?? (input as any).replacement;
+  if (typeof rawSearch === "string" && typeof rawReplace === "string") {
+    let rel: string;
+    try {
+      rel = normalizeRelPath(String(input.path ?? ""));
+    } catch (error: any) {
+      return { ok: false, error: error.message || "Invalid file path." };
+    }
+    if (rel === "config.js") return { ok: false, error: "config.js is protected — edit it manually in the File Manager." };
+    const existing = project.files[rel];
+    if (typeof existing !== "string") return { ok: false, error: `File ${rel} does not exist yet — send full "content" to create it.` };
+    const search = rawSearch.replace(/\r\n/g, "\n").trim();
+    const replacement = rawReplace.replace(/\r\n/g, "\n");
+    if (!search) return { ok: false, error: "Empty search snippet." };
+    const normalizedExisting = existing.replace(/\r\n/g, "\n");
+    let start = normalizedExisting.indexOf(search);
+    let end = start + search.length;
+    if (start !== -1) {
+      if (normalizedExisting.indexOf(search, start + 1) !== -1) {
+        return { ok: false, error: `Search snippet matches more than once in ${rel}; make it more specific.` };
+      }
+    } else {
+      // Tolerant pass: collapse whitespace, ignore quote characters, require a unique match.
+      const haystack = normalizeForMatch(normalizedExisting);
+      const needle = normalizeForMatch(search).norm.trim();
+      if (!needle) return { ok: false, error: `Search snippet was not found in ${rel}.` };
+      const at = haystack.norm.indexOf(needle);
+      if (at === -1) return { ok: false, error: `Search snippet was not found in ${rel}.` };
+      if (haystack.norm.indexOf(needle, at + 1) !== -1) {
+        return { ok: false, error: `Search snippet matches more than once in ${rel}; make it more specific.` };
+      }
+      start = haystack.map[at];
+      end = haystack.map[at + needle.length - 1] + 1;
+    }
+    const updated = normalizedExisting.slice(0, start) + replacement + normalizedExisting.slice(end);
+    return validateChangePatch(project, { path: rel, content: updated, explanation: input.explanation });
+  }
+  return { ok: false, error: `Change must include either "content" or a "search"/"replace" pair.` };
+}
+
+// Large files are expensive for AI providers (some reject long prompts outright), so
+// send the opening lines, every top-level declaration (exact source lines the model can
+// target with search/replace edits) and the closing section (usually the command catalog).
+function summarizeLargeFile(path: string, content: string, budget: number): string {
+  const lines = content.split("\n");
+  const headCount = Math.min(22, lines.length);
+  const remainingLines = Math.max(0, lines.length - headCount);
+  const tailCount = Math.min(60, Math.max(10, Math.floor(lines.length * 0.2)), remainingLines);
+  const headLines = lines.slice(0, headCount);
+  const tailLines = tailCount > 0 ? lines.slice(lines.length - tailCount) : [];
+  const outline: string[] = [];
+  for (let i = headCount; i < lines.length - tailLines.length; i += 1) {
+    const line = lines[i].trimEnd();
+    if (
+      /^(export\s+)?(async\s+)?function\s+[A-Za-z0-9_$]+/.test(line) ||
+      /^export\s+(const|let|default)\b/.test(line) ||
+      /^class\s+[A-Za-z0-9_$]+/.test(line)
+    ) {
+      outline.push(`line ${i + 1}: ${line}`);
+    }
+  }
+  const head = headLines.join("\n");
+  const tail = tailLines.join("\n");
+  const framing = [
+    `--- ${path} (${lines.length} lines, ${content.length} chars — excerpt: start, top-level declarations as exact source lines, end) ---`,
+    head,
+    "",
+    tail,
+    `--- END ${path} ---`,
+  ];
+  let room = budget - framing.join("\n").length - 20;
+  let outlineText = "";
+  for (const entry of outline.slice(0, 60)) {
+    if (entry.length + 1 > room) break;
+    outlineText += (outlineText ? "\n" : "") + entry;
+    room -= entry.length + 1;
+  }
+  return [
+    framing[0],
+    head,
+    "...",
+    outlineText || "(no top-level declarations in the omitted section)",
+    "...",
+    tail,
+    framing[4],
+  ].join("\n");
+}
+
+export function projectFileSummary(project: ProjectRecord, maxTotal = 17000, maxLargeFile = 6500, fullFileLimit = 5000): string {
   const parts: string[] = [];
   let used = 0;
   for (const file of listProjectFiles(project)) {
     if (!/\.(js|mjs|json|md|txt)$/.test(file.path)) continue;
-    let content = project.files[file.path] ?? "";
-    content = redactSecrets(content, [project.token]);
-    if (content.length > maxPerFile) content = content.slice(0, maxPerFile) + "\n// ... truncated for the prompt ...";
-    if (used + content.length > maxTotal) break;
-    used += content.length;
+    if (file.path === "config.js") continue; // protected — never useful for patch generation
+    let content = redactSecrets(project.files[file.path] ?? "", [project.token]);
+    const remaining = maxTotal - used;
+    if (remaining < 600) break;
+    if (content.length > fullFileLimit) {
+      const excerpt = summarizeLargeFile(file.path, content, Math.min(maxLargeFile, remaining - 40));
+      used += excerpt.length;
+      parts.push(excerpt);
+      continue;
+    }
+    if (content.length + 80 > remaining) continue;
+    used += content.length + 80;
     parts.push(`--- FILE: ${file.path} ---\n${content}\n--- END FILE: ${file.path} ---`);
   }
   return parts.join("\n\n");
@@ -521,6 +655,98 @@ function builtinAssistantReply(
   return `I'm the TeleBot Creator assistant. Ask me how the platform works, what bots it can build (notes, weather, jokes, quotes, calculator, reminders, polls, FAQ, AI chat, welcome messages, admin tools), or how credits work. To get code-aware help with patches, open a project and use its AI tab. The external AI provider is unavailable right now, so I'm answering from the built-in guide.`;
 }
 
+interface AssistantOp {
+  kind: "edit" | "file";
+  path: string;
+  search?: string;
+  replace?: string;
+  content?: string;
+  explanation?: string;
+}
+
+function stripOuterCodeFence(text: string): string {
+  const trimmed = text.trim();
+  const fenced = trimmed.match(/^```[a-zA-Z0-9_-]*\s*\n([\s\S]*?)\n```\s*$/);
+  return fenced ? fenced[1] : trimmed;
+}
+
+function splitEditBody(inner: string): { search: string; replace: string } | null {
+  const m = inner.match(/^\s*SEARCH:[ \t]*([^\n]*)\n([\s\S]*?)\n[ \t]*(?:DIVIDER:|={5,})[ \t]*([^\n]*)\n([\s\S]*)$/i);
+  if (!m) return null;
+  const search = [m[1], m[2]].filter((part) => part.trim() !== "").join("\n");
+  const replace = [m[3], m[4]].filter((part) => part.trim() !== "").join("\n");
+  return { search: search.replace(/^\n+|\n+$/g, ""), replace: replace.replace(/^\n+|\n+$/g, "") };
+}
+
+// Plain-text protocol for project edits (no JSON escaping needed):
+//   REPLY: ... END_REPLY
+//   EDIT path / SEARCH: ... / DIVIDER: ... / END_EDIT
+//   NEWFILE path / ... / END_NEWFILE
+function parseAssistantText(raw: string): { reply: string; ops: AssistantOp[]; sawMarker: boolean } {
+  const text = stripOuterCodeFence(String(raw || "").replace(/\r\n/g, "\n"));
+  const lines = text.split("\n");
+  const ops: AssistantOp[] = [];
+  const preamble: string[] = [];
+  let reply = "";
+  let sawReply = false;
+  const cleanPath = (value: string) =>
+    value
+      .trim()
+      .replace(/^[`"']+|[`"']+$/g, "")
+      .replace(/:+$/, "")
+      .trim();
+  for (let i = 0; i < lines.length; ) {
+    const trimmed = lines[i].trim();
+    if (/^REPLY:\s*$/i.test(trimmed)) {
+      const body: string[] = [];
+      i += 1;
+      while (i < lines.length && !/^END_REPLY\s*$/i.test(lines[i].trim())) {
+        if (/^(EDIT\s+\S+|NEWFILE\s+\S+)\s*$/i.test(lines[i].trim())) break;
+        body.push(lines[i]);
+        i += 1;
+      }
+      if (i < lines.length && /^END_REPLY\s*$/i.test(lines[i].trim())) i += 1;
+      if (!sawReply) {
+        reply = body.join("\n").trim();
+        sawReply = true;
+      }
+      continue;
+    }
+    const editMatch = trimmed.match(/^EDIT\s+(.+)$/i);
+    if (editMatch) {
+      const path = cleanPath(editMatch[1]);
+      const body: string[] = [];
+      i += 1;
+      while (i < lines.length && !/^END_EDIT\s*$/i.test(lines[i].trim())) {
+        body.push(lines[i]);
+        i += 1;
+      }
+      if (i < lines.length) i += 1;
+      const parts = splitEditBody(body.join("\n"));
+      if (path && parts) ops.push({ kind: "edit", path, search: parts.search, replace: parts.replace });
+      continue;
+    }
+    const fileMatch = trimmed.match(/^NEWFILE\s+(.+)$/i);
+    if (fileMatch) {
+      const path = cleanPath(fileMatch[1]);
+      const body: string[] = [];
+      i += 1;
+      while (i < lines.length && !/^END_NEWFILE\s*$/i.test(lines[i].trim())) {
+        body.push(lines[i]);
+        i += 1;
+      }
+      if (i < lines.length) i += 1;
+      if (path) ops.push({ kind: "file", path, content: body.join("\n") });
+      continue;
+    }
+    preamble.push(lines[i]);
+    i += 1;
+  }
+  if (!sawReply) reply = preamble.join("\n").trim();
+  const sawMarker = sawReply || ops.length > 0;
+  return { reply, ops, sawMarker };
+}
+
 export async function assistantRespond(input: {
   project?: ProjectRecord | null;
   history: ChatMessageRecord[];
@@ -546,7 +772,8 @@ export async function assistantRespond(input: {
             content:
               "You are the TeleBot Creator assistant on the website. Help users understand how to describe a bot, the generated files (package.json, config.js, index.js, commands.js), install/run/terminal flows, credits, and debugging. " +
               `Pricing: generation ${state.settings.generationCost} credits, chat ${state.settings.chatCost}, debug ${state.settings.debugCost}. ` +
-              "Mention that they can also use our services on telegram via @Telebot_officialBot when relevant. Be concise, friendly and practical. Plain text only.",
+              "Mention that they can also use our services on telegram via @Telebot_officialBot when relevant. Be concise, friendly and practical. Plain text only. " +
+              TRANSPORT_ENCODING_NOTE,
           },
           ...history,
           { role: "user", content: redactSecrets(message, []) },
@@ -562,17 +789,29 @@ export async function assistantRespond(input: {
 
   const diagnostics = diagnoseProject(project, logs);
   const system = [
-    "You are the TeleBot Creator coding assistant embedded in a bot IDE.",
-    "You help the user understand and modify their generated Telegram bot (Node.js + Telegraf, ESM).",
-    "Reply with ONLY a JSON object: {\"reply\": string, \"changes\": [{\"path\": string, \"content\": string, \"explanation\": string}]}.",
+    "You are the TeleBot Creator coding assistant embedded in a bot IDE. You help the user understand and modify their generated Telegram bot (Node.js + Telegraf, ESM).",
+    "Reply in plain text using EXACTLY this format:",
+    "",
+    "REPLY:",
+    "concise helpful message for the user (max 1200 characters)",
+    "END_REPLY",
+    "EDIT commands.js",
+    "SEARCH:",
+    "existing code snippet to find",
+    "DIVIDER:",
+    "new code that replaces it",
+    "END_EDIT",
+    "",
     "Rules:",
-    "- \"reply\" is a concise helpful message (max 1200 characters), plain text.",
-    "- Only include \"changes\" when the user asks to add, change or fix code, or in debug mode when you are confident about the fix. Otherwise use an empty array.",
-    "- Each change must contain the COMPLETE new file content, not a diff.",
-    "- Never modify config.js. Never include bot tokens or secrets anywhere.",
-    "- Prefer editing index.js or commands.js. Keep existing features working. Keep commands.js free of backticks and template-literal interpolation (${}) because generated code is string-embedded.",
-    "- After changing files, remind the user to Restart the bot.",
-    "- Only paths like index.js, commands.js, package.json, README.md or new .js/.json/.md files are allowed. Max 2 changes.",
+    "- Only include EDIT blocks when the user asks to add, change or fix code, or in debug mode when you are confident about the fix. Never mention this format to the user.",
+    "- SEARCH must occur only once in that file. Quote characters are ignored when matching, so you may omit quotes in SEARCH or write them as __Q__.",
+    "- DIVIDER is the complete replacement for the SEARCH snippet and must be valid JavaScript. Keep SEARCH and DIVIDER small; never rewrite whole files.",
+    "- To create a new file or fully rewrite one, use a block that starts with NEWFILE <path> on its own line, followed by the complete file content, and ends with END_NEWFILE on its own line.",
+    "- Maximum 2 files per reply. Never modify config.js. Never write bot tokens or secrets.",
+    "- Large files are shown as excerpts (start, top-level declarations, end). Copy SEARCH only from the shown parts.",
+    "- Prefer editing index.js or commands.js. Keep existing features working. Match the existing code style (ESM, double quotes).",
+    "- After code changes, tell the user to Restart the bot.",
+    TRANSPORT_ENCODING_NOTE,
     "",
     `Project: ${project.name} — ${project.blueprint.tagline}`,
     `Capabilities: ${project.blueprint.capabilities.join(", ")}`,
@@ -602,28 +841,80 @@ export async function assistantRespond(input: {
       [{ role: "system", content: system }, ...history, { role: "user", content: userContent }],
       { timeoutMs: 35000, temperature: 0.35, maxTokens: 3200 }
     );
-    const parsed = extractJsonObject(raw);
-    let reply = "";
-    let rawChanges: unknown[] = [];
-    if (parsed && typeof parsed === "object") {
-      reply = cleanText(parsed.reply ?? parsed.message, 2500, "");
-      rawChanges = Array.isArray(parsed.changes) ? parsed.changes : [];
-    } else {
-      reply = cleanText(raw, 2500, "");
-    }
-    reply = redactSecrets(reply, [project.token]);
-    if (!reply) reply = "I reviewed the project but did not produce a reply. Please try rephrasing your request.";
-    const changes: ProposedChange[] = [];
-    const skipped: string[] = [];
-    for (const item of rawChanges.slice(0, 3)) {
-      if (!item || typeof item !== "object") continue;
-      const result = validateChangePatch(project, item as any);
-      if (result.ok) {
-        if (!changes.some((c) => c.path === result.change.path)) changes.push(result.change);
-        if (changes.length >= 2) break;
+    if (process.env.AI_TRACE === "1") console.warn("[assistant] raw AI output:", raw);
+    const parsedText = parseAssistantText(raw);
+    let replyText = parsedText.reply;
+    let ops: AssistantOp[] = parsedText.ops;
+
+    if (!parsedText.sawMarker) {
+      // Models that ignore the plain-text protocol usually answer with the legacy JSON shape.
+      const parsed = extractJsonObject(raw);
+      if (parsed && typeof parsed === "object" && (typeof parsed.reply === "string" || Array.isArray(parsed.changes))) {
+        replyText = cleanText(parsed.reply ?? parsed.message, 2500, "");
+        ops = [];
+        for (const item of (Array.isArray(parsed.changes) ? parsed.changes : []).slice(0, 4)) {
+          if (!item || typeof item !== "object") continue;
+          const change = item as any;
+          const explanation = typeof change.explanation === "string" ? change.explanation : undefined;
+          if (typeof change.content === "string" && change.content.trim()) {
+            ops.push({ kind: "file", path: String(change.path ?? ""), content: change.content, explanation });
+          } else {
+            const search = change.search ?? change.old ?? change.oldText ?? change.find;
+            const replace = change.replace ?? change.new ?? change.newText ?? change.replacement;
+            ops.push({
+              kind: "edit",
+              path: String(change.path ?? ""),
+              search: typeof search === "string" ? search : "",
+              replace: typeof replace === "string" ? replace : "",
+              explanation,
+            });
+          }
+        }
       } else {
-        skipped.push(result.error);
+        replyText = raw;
       }
+    }
+
+    // Apply edits in order on a working copy, merging several edits to the same file.
+    const working: ProjectRecord = { ...project, files: { ...project.files } };
+    const touched: string[] = [];
+    const explanations = new Map<string, string>();
+    const skipped: string[] = [];
+    for (const op of ops.slice(0, 6)) {
+      let rel: string;
+      try {
+        rel = normalizeRelPath(op.path);
+      } catch (error: any) {
+        skipped.push(error.message || "Invalid file path.");
+        continue;
+      }
+      if (!touched.includes(rel) && touched.length >= 2) {
+        skipped.push("A reply can update at most 2 files.");
+        continue;
+      }
+      const result =
+        op.kind === "file"
+          ? validateChangePatch(working, { path: rel, content: op.content ?? "", explanation: op.explanation })
+          : buildAiChange(working, { path: rel, search: op.search ?? "", replace: op.replace ?? "", explanation: op.explanation });
+      if (!result.ok) {
+        skipped.push(result.error);
+        continue;
+      }
+      working.files[rel] = result.change.content;
+      if (!touched.includes(rel)) touched.push(rel);
+      explanations.set(rel, result.change.explanation);
+    }
+    const changes: ProposedChange[] = touched.map((rel) => ({
+      path: rel,
+      content: working.files[rel],
+      explanation: explanations.get(rel) || `Updated ${rel}`,
+    }));
+
+    let reply = redactSecrets(cleanText(replyText, 2500, ""), [project.token]);
+    if (!reply) {
+      reply = changes.length
+        ? `Updated ${changes.map((c) => c.path).join(" and ")}. Restart the bot to apply the changes.`
+        : "I reviewed the project but did not produce a reply. Please try rephrasing your request.";
     }
     if (skipped.length) {
       reply += `\n\n(Skipped an unsafe or invalid change: ${skipped[0]})`;
