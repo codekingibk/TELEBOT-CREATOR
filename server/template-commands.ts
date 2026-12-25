@@ -189,7 +189,7 @@ async function fetchWeather(city) {
 }
 
 async function askAi(prompt) {
-  const endpoint = config.aiEndpoint || FALLBACK_AI_URL;
+  const endpoint = process.env.AI_BASE_URL || config.aiEndpoint || FALLBACK_AI_URL;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 25000);
   try {
@@ -630,8 +630,9 @@ if (!config.token) {
   process.exit(1);
 }
 
+const apiRoot = String(process.env.TELEGRAM_API_BASE || config.telegramApiRoot || "").trim().replace(/\/+$/, "");
 const botOptions = { handlerTimeout: 30000 };
-if (config.telegramApiRoot) botOptions.telegram = { apiRoot: config.telegramApiRoot };
+if (apiRoot && apiRoot !== "https://api.telegram.org") botOptions.telegram = { apiRoot };
 const bot = new Telegraf(config.token, botOptions);
 const commands = buildCommandMap();
 

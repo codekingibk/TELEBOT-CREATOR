@@ -3,6 +3,7 @@ import { randomUUID } from "crypto";
 import fs from "fs";
 import path from "path";
 import { checkSyntax } from "./agent";
+import { config } from "./config";
 import { HttpError } from "./errors";
 import { materializeProject, normalizeRelPath, projectDir, removeProjectDir } from "./files";
 import { broadcastProject } from "./realtime";
@@ -261,7 +262,13 @@ export async function startProject(project: ProjectRecord): Promise<void> {
     await setStatus(project, "starting", { lastError: null });
     const child = spawn(process.execPath, ["index.js"], {
       cwd: projectDir(project.id),
-      env: childEnv({ BOT_TOKEN: project.token, OWNER_ID: project.ownerId, BOT_NAME: project.name }),
+      env: childEnv({
+        BOT_TOKEN: project.token,
+        OWNER_ID: project.ownerId,
+        BOT_NAME: project.name,
+        TELEGRAM_API_BASE: config.telegramApiBase,
+        AI_BASE_URL: config.aiBaseUrl,
+      }),
       windowsHide: true,
       stdio: ["ignore", "pipe", "pipe"],
     });

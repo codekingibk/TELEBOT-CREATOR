@@ -281,8 +281,10 @@ export function generateFiles(input: {
     faq: input.blueprint.faq,
     websiteUrl,
     officialBot: "@Telebot_officialBot",
-    telegramApiRoot: config.telegramApiBase === "https://api.telegram.org" ? "" : config.telegramApiBase,
-    aiEndpoint: config.aiBaseUrl,
+    // Endpoints are injected at runtime by the runner so generated files stay portable
+    // and never pin a temporary mock/tunnel base URL into a saved project.
+    telegramApiRoot: "",
+    aiEndpoint: "",
   };
   const configJson = JSON.stringify(configObject, null, 2).replace(
     '"@@TOKEN@@"',
