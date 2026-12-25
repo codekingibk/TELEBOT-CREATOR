@@ -104,7 +104,7 @@ Never prefix secrets with `VITE_` — those values are baked into the client bun
 
 ## Deployment
 
-1. **Backend (Render):** web service built from this repo's `Dockerfile` (or the GHCR image `ghcr.io/codekingibk/telebot-creator:latest` built by `.github/workflows/docker-publish.yml`). Health check path: `/api/health`. Set the backend environment variables above, including `DATABASE_URL`, `WEBSITE_URL=https://telebot-creator.vercel.app` and `TELEGRAM_BOT_TOKEN`.
+1. **Backend (Render):** web service built from this repo's `Dockerfile` (or the GHCR image `ghcr.io/codekingibk/telebot-creator-app:latest` built by `.github/workflows/docker-publish.yml`). Health check path: `/api/health`. Set the backend environment variables above, including `DATABASE_URL`, `WEBSITE_URL=https://telebot-creator.vercel.app` and `TELEGRAM_BOT_TOKEN`.
 2. **Frontend (Vercel):** project linked to this repo, build command `npx vite build`, output directory `dist/public`. Set `VITE_WS_URL=wss://telebot-creator-api.onrender.com/ws`. `vercel.json` proxies `/api/*` to the Render service and rewrites everything else to `/index.html`.
 3. **Analytics:** Web Analytics and Speed Insights are mounted once in `client/src/App.tsx` behind `import.meta.env.PROD`. Ensure both are enabled on the Vercel project so `/_vercel/insights/script.js` returns 200 and `/_vercel/speed-insights/script.js` is served.
 4. **Post-deploy checks:** confirm `/api/health`, deep links (`/login`, `/app`, `/privacy`), `/robots.txt`, `/sitemap.xml`, the analytics scripts, and the full browser flow (sign in, generate a bot, install/run, edit files, terminal, AI chat/debug, credits, maintenance mode, official Telegram bot).

@@ -36,5 +36,5 @@ jobs:
           context: .
           push: true
           tags: |
-            ghcr.io/codekingibk/telebot-creator:latest
-            ghcr.io/codekingibk/telebot-creator:${{ github.sha }}
+            ghcr.io/codekingibk/telebot-creator-app:latest
+            ghcr.io/codekingibk/telebot-creator-app:${{ github.sha }}
