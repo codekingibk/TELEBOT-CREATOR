@@ -176,6 +176,15 @@ function clearRetryTimer(): void {
   }
 }
 
+// Telegram/Telegraf errors embed the bot token in the request URL
+// (https://api.telegram.org/bot<token>/getMe). Never expose or log that raw.
+function safeErrorMessage(error: unknown): string {
+  let message = String((error as any)?.message ?? error ?? "Unknown error");
+  const token = config.telegramBotToken;
+  if (token) message = message.split(token).join("[redacted]");
+  return message.replace(/\b\d{6,}:[A-Za-z0-9_-]{20,}\b/g, "[redacted]").replace(/\/bot[^/\s"']+/g, "/bot[redacted]");
+}
+
 function scheduleOfficialBotRetry(): void {
   if (stopped || retryTimer) return;
   const delay = Math.min(RETRY_MAX_MS, RETRY_BASE_MS * 2 ** Math.min(attempt, 3));
@@ -820,7 +829,7 @@ function launchOfficialBot(): void {
     });
 
     bot.catch((error: any) => {
-      status.lastError = error?.message || String(error);
+      status.lastError = safeErrorMessage(error);
       console.error("[official-bot] error:", status.lastError);
     });
 
@@ -837,7 +846,7 @@ function launchOfficialBot(): void {
       { command: "ask", description: "Ask the AI assistant a question" },
       { command: "website", description: "Open the TeleBot Creator website" },
     ];
-    bot.telegram.setMyCommands(commands).catch((error) => console.warn("[official-bot] setMyCommands failed:", error.message));
+    bot.telegram.setMyCommands(commands).catch((error) => console.warn("[official-bot] setMyCommands failed:", safeErrorMessage(error)));
 
     instance
       .launch(() => {
@@ -859,7 +868,7 @@ function launchOfficialBot(): void {
       .catch((error: any) => {
         if (myGen !== generation) return;
         status.running = false;
-        status.lastError = error?.message || String(error);
+        status.lastError = safeErrorMessage(error);
         console.error("[official-bot] launch failed:", status.lastError);
         if (!stopped) {
           const delay = Math.min(RETRY_MAX_MS, RETRY_BASE_MS * 2 ** Math.min(attempt, 3));
@@ -870,7 +879,7 @@ function launchOfficialBot(): void {
   } catch (error: any) {
     if (myGen !== generation) return;
     status.running = false;
-    status.lastError = error?.message || String(error);
+    status.lastError = safeErrorMessage(error);
     console.error("[official-bot] failed to initialise:", status.lastError);
     if (!stopped) scheduleOfficialBotRetry();
   }
