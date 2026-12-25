@@ -14,16 +14,26 @@ import {
   UserRound,
   Zap,
 } from "lucide-react";
-import { BackLink, ErrorAlert, PageHeader, Spinner } from "../components/ui";
+import { BackLink, ErrorAlert, PageHeader, Spinner, ToggleSwitch } from "../components/ui";
+import { TelegramLinkCard } from "../components/TelegramLinkCard";
+import { ShinyText } from "../components/reactbits";
 import { useAuth } from "../context/AuthContext";
 import { api, ApiError, type ProjectDetail, type User } from "../lib/api";
 
 const GENERATED_FILES = [
   { name: "package.json", note: "Telegraf dependency + start script" },
-  { name: "config.js", note: "Identity, capabilities, FAQ (token stays in env)" },
+  { name: "config.js", note: "Identity, capabilities, FAQ, emoji setting (token stays in env)" },
   { name: "index.js", note: "Telegraf entrypoint, polling, graceful shutdown" },
   { name: "commands.js", note: "Handlers, data store, reminders, polls, AI" },
   { name: "README.md", note: "Commands list and run instructions" },
+];
+
+const EMOJI_PREVIEW = [
+  { icon: "🧮", cmd: "/calc" },
+  { icon: "📝", cmd: "/note" },
+  { icon: "⏰", cmd: "/remind" },
+  { icon: "📊", cmd: "/poll" },
+  { icon: "🎉", cmd: "welcome" },
 ];
 
 export function NewBotPage() {
@@ -33,6 +43,7 @@ export function NewBotPage() {
   const [description, setDescription] = useState("");
   const [token, setToken] = useState("");
   const [ownerId, setOwnerId] = useState("");
+  const [emojis, setEmojis] = useState(true);
   const [showToken, setShowToken] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -48,7 +59,7 @@ export function NewBotPage() {
     try {
       const data = await api<{ project: ProjectDetail; user: User }>("/projects", {
         method: "POST",
-        json: { name, description, token, ownerId },
+        json: { name, description, token, ownerId, emojis },
       });
       applyUser(data.user);
       navigate(`/app/projects/${data.project.id}`);
@@ -67,16 +78,28 @@ export function NewBotPage() {
       <BackLink href="/app" label="Back to dashboard" />
       <div className="mt-3">
         <PageHeader
+          eyebrow={
+            <span className="eyebrow">
+              <Sparkles size={12} />
+              <ShinyText speed={3.4} baseColor="rgba(127, 242, 205, 0.9)" shineColor="#ffffff">
+                Agent builder
+              </ShinyText>
+            </span>
+          }
           title="Create a new bot"
           description="Describe what your bot should do. The agent plans its capabilities, writes real Node.js files and checks syntax before handing it over."
         />
       </div>
 
       <form onSubmit={submit} className="grid items-start gap-5 lg:grid-cols-[1fr_360px]">
-        <div className="panel relative p-5 md:p-6">
+        <div className="panel relative overflow-hidden p-5 md:p-6">
+          <div className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-mint-400/60 to-transparent" />
           {busy && (
-            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 rounded-2xl bg-ink-950/85 p-6 text-center backdrop-blur-sm">
-              <Spinner size={26} className="text-mint-300" />
+            <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 rounded-2xl bg-ink-950/90 p-6 text-center backdrop-blur-md">
+              <div className="relative grid h-14 w-14 place-items-center">
+                <span className="absolute inset-0 animate-spin-slow rounded-full border border-dashed border-mint-400/40" />
+                <Spinner size={26} className="text-mint-300" />
+              </div>
               <p className="font-display text-base font-semibold text-white">Planning and generating your bot…</p>
               <p className="max-w-sm text-sm text-slate-400">
                 The agent is choosing capabilities, writing package.json, config.js, index.js and commands.js, then validating syntax.
@@ -135,7 +158,7 @@ export function NewBotPage() {
                         key={example}
                         type="button"
                         onClick={() => setDescription(example)}
-                        className="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-left text-xs text-slate-400 transition hover:border-mint-400/30 hover:text-mint-200"
+                        className="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-left text-xs text-slate-400 transition hover:border-mint-400/30 hover:bg-mint-400/[0.05] hover:text-mint-200"
                       >
                         Idea {index + 1}: {example.slice(0, 46)}…
                       </button>
@@ -200,6 +223,37 @@ export function NewBotPage() {
                 </p>
               </div>
             </div>
+
+            <div className="rounded-xl border border-white/[0.07] bg-gradient-to-br from-white/[0.035] to-transparent p-4">
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="flex items-center gap-2 text-sm font-semibold text-white">
+                    <span className="text-base">😊</span> Emoji replies
+                    <span
+                      className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                        emojis
+                          ? "border-mint-400/25 bg-mint-400/10 text-mint-300"
+                          : "border-white/10 bg-white/[0.04] text-slate-400"
+                      }`}
+                    >
+                      {emojis ? "On" : "Off"}
+                    </span>
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                    Prefix built-in replies with matching emojis. When off, replies stay plain text. Custom command replies,
+                    broadcasts and AI answers are never changed.
+                  </p>
+                </div>
+                <ToggleSwitch checked={emojis} onChange={setEmojis} label="Emoji replies" />
+              </div>
+              <div className={`mt-3 flex flex-wrap gap-1.5 transition ${emojis ? "" : "opacity-35 grayscale"}`}>
+                {EMOJI_PREVIEW.map((item) => (
+                  <span key={item.cmd} className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.07] bg-ink-950/50 px-2.5 py-1 font-mono text-[11px] text-slate-300">
+                    <span>{item.icon}</span> {item.cmd}
+                  </span>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
 
@@ -219,6 +273,10 @@ export function NewBotPage() {
               <div className="flex justify-between">
                 <span className="text-slate-400">Cost of generation</span>
                 <span className="font-medium text-white">{user?.isAdmin ? "0" : cost} credits</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">Emoji replies</span>
+                <span className={`font-medium ${emojis ? "text-mint-300" : "text-slate-300"}`}>{emojis ? "Enabled" : "Disabled"}</span>
               </div>
               <div className="flex justify-between border-t border-white/[0.06] pt-2.5">
                 <span className="text-slate-400">After generation</span>
@@ -241,6 +299,8 @@ export function NewBotPage() {
               You are charged only when generation starts. Failed generations are refunded automatically.
             </p>
           </div>
+
+          <TelegramLinkCard compact />
 
           <div className="panel p-5">
             <h2 className="mb-3 flex items-center gap-2 font-display text-base font-semibold text-white">

@@ -160,68 +160,82 @@ export function ProjectWorkspacePage() {
   const status = project.status;
   const transitioning = status === "installing" || status === "starting";
   const busy = Boolean(actionPending) || transitioning;
+  const emojiOn = project.blueprint?.emojis !== false;
 
   return (
     <div>
       <BackLink href="/app/projects" label="All projects" />
 
-      <div className="mt-3 flex flex-col gap-4 border-b border-white/[0.06] pb-5 lg:flex-row lg:items-start lg:justify-between">
-        <div className="flex min-w-0 items-start gap-3.5">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-mint-400/25 to-sky-500/25 font-display text-lg font-bold text-mint-200">
-            {project.name.slice(0, 1).toUpperCase()}
-          </span>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="truncate font-display text-xl font-bold tracking-tight text-white md:text-2xl">{project.name}</h1>
-              <StatusBadge status={status} />
-              <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-500">
-                <span className={`h-1.5 w-1.5 rounded-full ${connected ? "bg-mint-400" : "bg-amber-300 animate-pulse"}`} />
-                {connected ? "live" : "reconnecting"}
-              </span>
-            </div>
-            <p className="mt-1 truncate text-sm text-slate-400">
-              {project.blueprint?.tagline || project.description}
-            </p>
-            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
-              <a
-                href={`https://t.me/${project.username}`}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 text-sky-400 transition hover:text-sky-300"
-              >
-                @{project.username} <ExternalLink size={11} />
-              </a>
-              <span>Token ••••{project.tokenHint}</span>
-              <span>Owner {project.ownerId}</span>
-              {!project.installedAt && <span className="text-amber-300/80">dependencies not installed</span>}
+      <div className="panel relative mt-3 overflow-hidden p-5">
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-mint-400/60 to-transparent" />
+        <div className="pointer-events-none absolute -right-16 -top-20 h-48 w-48 rounded-full bg-sky-500/10 blur-3xl" />
+        <div className="relative flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div className="flex min-w-0 items-start gap-3.5">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-mint-400/25 bg-gradient-to-br from-mint-400/25 to-sky-500/25 font-display text-lg font-bold text-mint-200 shadow-glow">
+              {project.name.slice(0, 1).toUpperCase()}
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="truncate font-display text-xl font-bold tracking-tight text-white md:text-2xl">{project.name}</h1>
+                <StatusBadge status={status} />
+                <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-500">
+                  <span className={`h-1.5 w-1.5 rounded-full ${connected ? "bg-mint-400" : "bg-amber-300 animate-pulse"}`} />
+                  {connected ? "live" : "reconnecting"}
+                </span>
+              </div>
+              <p className="mt-1 truncate text-sm text-slate-400">
+                {project.blueprint?.tagline || project.description}
+              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-500">
+                <a
+                  href={`https://t.me/${project.username}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-sky-400 transition hover:text-sky-300"
+                >
+                  @{project.username} <ExternalLink size={11} />
+                </a>
+                <span>Token ••••{project.tokenHint}</span>
+                <span>Owner {project.ownerId}</span>
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                    emojiOn
+                      ? "border-violet-400/25 bg-violet-400/10 text-violet-300"
+                      : "border-white/10 bg-white/[0.04] text-slate-400"
+                  }`}
+                >
+                  {emojiOn ? "😊 Emoji replies on" : "Emoji replies off"}
+                </span>
+                {!project.installedAt && <span className="text-amber-300/80">dependencies not installed</span>}
+              </div>
             </div>
           </div>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
-          {status === "running" ? (
-            <>
-              <button type="button" className="btn-ghost btn-sm" onClick={() => void runAction("restart")} disabled={busy}>
-                {actionPending === "restart" ? <Spinner size={13} /> : <RefreshCw size={13} />} Restart
+          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+            {status === "running" ? (
+              <>
+                <button type="button" className="btn-ghost btn-sm" onClick={() => void runAction("restart")} disabled={busy}>
+                  {actionPending === "restart" ? <Spinner size={13} /> : <RefreshCw size={13} />} Restart
+                </button>
+                <button type="button" className="btn-danger btn-sm" onClick={() => void runAction("stop")} disabled={busy}>
+                  {actionPending === "stop" ? <Spinner size={13} /> : <Square size={13} />} Stop
+                </button>
+              </>
+            ) : transitioning ? (
+              <button type="button" className="btn-ghost btn-sm" disabled>
+                <Spinner size={13} /> {status === "installing" ? "Installing dependencies…" : "Starting bot…"}
               </button>
-              <button type="button" className="btn-danger btn-sm" onClick={() => void runAction("stop")} disabled={busy}>
-                {actionPending === "stop" ? <Spinner size={13} /> : <Square size={13} />} Stop
-              </button>
-            </>
-          ) : transitioning ? (
-            <button type="button" className="btn-ghost btn-sm" disabled>
-              <Spinner size={13} /> {status === "installing" ? "Installing dependencies…" : "Starting bot…"}
-            </button>
-          ) : (
-            <>
-              <button type="button" className="btn-ghost btn-sm" onClick={() => void runAction("install")} disabled={busy}>
-                {actionPending === "install" ? <Spinner size={13} /> : <Package size={13} />} {project.installedAt ? "Reinstall" : "Install"}
-              </button>
-              <button type="button" className="btn-primary btn-sm" onClick={() => void runAction("start")} disabled={busy}>
-                {actionPending === "start" ? <Spinner size={13} /> : <Play size={13} />} Start bot
-              </button>
-            </>
-          )}
+            ) : (
+              <>
+                <button type="button" className="btn-ghost btn-sm" onClick={() => void runAction("install")} disabled={busy}>
+                  {actionPending === "install" ? <Spinner size={13} /> : <Package size={13} />} {project.installedAt ? "Reinstall" : "Install"}
+                </button>
+                <button type="button" className="btn-primary btn-sm" onClick={() => void runAction("start")} disabled={busy}>
+                  {actionPending === "start" ? <Spinner size={13} /> : <Play size={13} />} Start bot
+                </button>
+              </>
+            )}
+          </div>
         </div>
       </div>
 
@@ -237,7 +251,7 @@ export function ProjectWorkspacePage() {
         </div>
       )}
 
-      <div className="mt-5 flex gap-1 overflow-x-auto rounded-xl border border-white/[0.07] bg-ink-900/60 p-1">
+      <div className="mt-5 flex gap-1 overflow-x-auto rounded-xl border border-white/[0.07] bg-ink-900/60 p-1 backdrop-blur">
         {TABS.map((item) => {
           const Icon = item.icon;
           const active = tab === item.id;
@@ -247,7 +261,9 @@ export function ProjectWorkspacePage() {
               type="button"
               onClick={() => setTab(item.id)}
               className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition ${
-                active ? "bg-mint-400/12 text-mint-200 shadow-[inset_0_0_0_1px_rgba(69,230,174,0.18)]" : "text-slate-400 hover:bg-white/[0.04] hover:text-slate-200"
+                active
+                  ? "bg-gradient-to-r from-mint-400/15 to-sky-400/10 text-mint-200 shadow-[inset_0_0_0_1px_rgba(69,230,174,0.22)]"
+                  : "text-slate-400 hover:bg-white/[0.04] hover:text-slate-200"
               }`}
             >
               <Icon size={15} />

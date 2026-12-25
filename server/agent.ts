@@ -109,9 +109,10 @@ function defaultFaq(name: string, description: string, capabilities: string[]): 
   ];
 }
 
-export function builtinBlueprint(name: string, description: string): Blueprint {
+export function builtinBlueprint(name: string, description: string, options?: { emojis?: boolean }): Blueprint {
   const safeName = cleanText(name, 60, "Telegram Bot");
   const desc = cleanText(description, 1200, "");
+  const emojis = options?.emojis !== false;
   const matched: string[] = [];
   for (const id of CAPABILITY_IDS) {
     if (CAPABILITY_KEYWORDS[id].test(`${safeName} ${desc}`)) matched.push(id);
@@ -121,7 +122,9 @@ export function builtinBlueprint(name: string, description: string): Blueprint {
   const capabilities = CAPABILITY_IDS.filter((id) => matched.includes(id));
   const firstSentence = desc.split(/(?<=[.!?])\s/)[0] || `Your Telegram assistant for ${safeName}.`;
   const tagline = cleanText(firstSentence, 110, `Your Telegram assistant for ${safeName}.`);
-  const greeting = `I'm ${safeName}, your assistant on Telegram. Send /help to see what I can do.`;
+  const greeting = emojis
+    ? `👋 I'm ${safeName}, your assistant on Telegram. Send /help to see what I can do.`
+    : `I'm ${safeName}, your assistant on Telegram. Send /help to see what I can do.`;
   return {
     tagline,
     greeting,
@@ -129,6 +132,7 @@ export function builtinBlueprint(name: string, description: string): Blueprint {
     customCommands: [],
     faq: defaultFaq(safeName, desc, capabilities),
     planner: "builtin",
+    emojis,
   };
 }
 
@@ -169,8 +173,9 @@ function normalizeFaq(raw: unknown): FaqItem[] {
   return out;
 }
 
-function normalizeBlueprint(raw: any, input: { name: string; description: string }): Blueprint {
-  const base = builtinBlueprint(input.name, input.description);
+function normalizeBlueprint(raw: any, input: { name: string; description: string; emojis?: boolean }): Blueprint {
+  const emojis = input.emojis !== false;
+  const base = builtinBlueprint(input.name, input.description, { emojis });
   if (!raw || typeof raw !== "object") return base;
   let capabilities = Array.isArray(raw.capabilities)
     ? CAPABILITY_IDS.filter((id) => raw.capabilities.map((c: unknown) => String(c).toLowerCase().trim()).includes(id))
@@ -187,14 +192,19 @@ function normalizeBlueprint(raw: any, input: { name: string; description: string
     customCommands: normalizeCustomCommands(raw.customCommands ?? raw.commands),
     faq,
     planner: "ai",
+    emojis,
   };
 }
 
-export async function planBlueprint(input: { name: string; description: string; token?: string }): Promise<Blueprint> {
-  const fallback = builtinBlueprint(input.name, input.description);
+export async function planBlueprint(input: { name: string; description: string; token?: string; emojis?: boolean }): Promise<Blueprint> {
+  const emojis = input.emojis !== false;
+  const fallback = builtinBlueprint(input.name, input.description, { emojis });
   if (!config.aiPlanner) return fallback;
   const safeDescription = redactSecrets(input.description, input.token ? [input.token] : []).slice(0, 1500);
   const catalog = CAPABILITIES.map((c) => `- ${c.id}: ${c.label} — ${c.description}`).join("\n");
+  const emojiRule = emojis
+    ? "Emoji style: ENABLED. Use tasteful emojis naturally in the greeting, custom command responses and FAQ answers (do not overdo it; keep commands, numbers and links clean)."
+    : "Emoji style: DISABLED. Do not use any emoji characters anywhere in the output (greeting, custom command responses or FAQ answers).";
   const messages: LlmMessage[] = [
     {
       role: "system",
@@ -207,14 +217,16 @@ export async function planBlueprint(input: { name: string; description: string; 
         '"faq": [{"question": string, "answer": string}]}. ' +
         "Pick 1-6 relevant capabilities, 0-4 custom commands with genuinely useful canned replies, and 2-4 FAQ entries. " +
         "Custom command names must not be: start, help, id, note, notes, delnote, weather, joke, quote, calc, remind, reminders, poll, faq, ask, admin, broadcast. " +
-        "Never include secrets in the output.\n\n" +
+        "Never include secrets in the output. " +
+        emojiRule +
+        "\n\n" +
         TRANSPORT_ENCODING_NOTE +
         "\n\nCapability catalog:\n" +
         catalog,
     },
     {
       role: "user",
-      content: `Bot name: ${cleanText(input.name, 60)}\nDescription: ${safeDescription}`,
+      content: `Bot name: ${cleanText(input.name, 60)}\nEmojis: ${emojis ? "enabled" : "disabled"}\nDescription: ${safeDescription}`,
     },
   ];
   try {
@@ -222,11 +234,25 @@ export async function planBlueprint(input: { name: string; description: string; 
     if (process.env.AI_TRACE === "1") console.warn("[planner] raw AI output:", raw);
     const parsed = extractJsonObject(raw);
     if (!parsed) throw new Error("planner returned no JSON");
-    return normalizeBlueprint(parsed, input);
+    const blueprint = normalizeBlueprint(parsed, { ...input, emojis });
+    // When emojis are disabled, strip emoji from AI-authored strings even if the model ignores the rule.
+    if (!emojis) {
+      blueprint.greeting = stripEmoji(blueprint.greeting);
+      blueprint.customCommands = blueprint.customCommands.map((c) => ({ ...c, response: stripEmoji(c.response), description: stripEmoji(c.description) }));
+      blueprint.faq = blueprint.faq.map((f) => ({ question: stripEmoji(f.question), answer: stripEmoji(f.answer) }));
+    }
+    return blueprint;
   } catch (error: any) {
     console.warn("[planner] AI planning failed, using built-in planner:", error.message);
     return fallback;
   }
+}
+
+function stripEmoji(value: string): string {
+  return value
+    .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu, "")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
 }
 
 export function commandCatalogForBlueprint(blueprint: Blueprint): [string, string][] {
@@ -279,6 +305,7 @@ export function generateFiles(input: {
       response: c.response,
     })),
     faq: input.blueprint.faq,
+    emojis: input.blueprint.emojis !== false,
     websiteUrl,
     officialBot: "@Telebot_officialBot",
     // Endpoints are injected at runtime by the runner so generated files stay portable
@@ -310,6 +337,12 @@ export function generateFiles(input: {
     "- `commands.js` — feature handlers, data store (`data.json`) and AI helpers.",
     "- `config.js` — bot identity, enabled capabilities, custom commands and FAQ.",
     "- `package.json` — dependency and start script.",
+    "",
+    "## Emoji replies",
+    "",
+    input.blueprint.emojis !== false
+      ? "Emoji replies are enabled for this bot. Toggle `emojis` in `config.js` or regenerate it without emojis."
+      : "Emoji replies are disabled for this bot. Toggle `emojis` in `config.js` or regenerate it with emojis to change this.",
     "",
     "## Running",
     "",
@@ -948,6 +981,7 @@ export async function assistantRespond(input: {
     "",
     `Project: ${project.name} — ${project.blueprint.tagline}`,
     `Capabilities: ${project.blueprint.capabilities.join(", ")}`,
+    `Emoji replies: ${project.blueprint.emojis === false ? "disabled — do not add emoji to bot replies or handlers" : "enabled — emoji are welcome in bot replies"}`,
     `Status: ${project.status}`,
     `Diagnostics:\n${diagnostics.map((line) => `- ${line}`).join("\n")}`,
   ].join("\n");

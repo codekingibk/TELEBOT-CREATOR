@@ -56,15 +56,18 @@ export function PageHeader({
   title,
   description,
   actions,
+  eyebrow,
 }: {
   title: string;
   description?: string;
   actions?: ReactNode;
+  eyebrow?: ReactNode;
 }) {
   return (
     <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <h1 className="font-display text-2xl font-bold tracking-tight text-white md:text-3xl">{title}</h1>
+      <div className="min-w-0">
+        {eyebrow && <div className="mb-2.5">{eyebrow}</div>}
+        <h1 className="font-display text-2xl font-bold tracking-tight text-white md:text-[2rem] md:leading-tight">{title}</h1>
         {description && <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-400">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -78,6 +81,41 @@ export function ErrorAlert({ message, className = "" }: { message: string; class
       <AlertTriangle size={16} className="mt-0.5 shrink-0 text-rose-300" />
       <span className="whitespace-pre-wrap break-words">{message}</span>
     </div>
+  );
+}
+
+export function ToggleSwitch({
+  checked,
+  onChange,
+  label,
+  disabled = false,
+  tone = "mint",
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+  disabled?: boolean;
+  tone?: "mint" | "amber";
+}) {
+  const onClass = tone === "amber" ? "border-amber-400/40 bg-amber-400/30" : "border-mint-400/45 bg-mint-400/30";
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className={`relative h-7 w-12 shrink-0 rounded-full border transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50 ${
+        checked ? onClass : "border-white/10 bg-white/[0.06]"
+      }`}
+    >
+      <span
+        className={`absolute top-0.5 h-[22px] w-[22px] rounded-full shadow-[0_2px_8px_rgba(0,0,0,0.45)] transition-all duration-200 ${
+          checked ? (tone === "amber" ? "left-[22px] bg-amber-200" : "left-[22px] bg-mint-300") : "left-0.5 bg-slate-300"
+        }`}
+      />
+    </button>
   );
 }
 
@@ -107,7 +145,8 @@ export function Modal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-ink-950/80 backdrop-blur-sm" onClick={onClose} />
-      <div className={`relative w-full ${maxWidth} rounded-2xl border border-white/10 bg-ink-900 p-5 shadow-card animate-fade-up`}>
+      <div className={`relative w-full ${maxWidth} overflow-hidden rounded-2xl border border-white/10 bg-ink-900 p-5 shadow-card animate-fade-up`}>
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-mint-400/60 to-transparent" />
         <div className="mb-4 flex items-center justify-between gap-4">
           <h2 className="font-display text-lg font-semibold text-white">{title}</h2>
           <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-slate-400 transition hover:bg-white/5 hover:text-white" aria-label="Close dialog">
@@ -170,13 +209,14 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-white/10 bg-white/[0.015] px-6 py-12 text-center">
-      <div className="mb-4 grid h-12 w-12 place-items-center rounded-2xl border border-mint-400/20 bg-mint-400/[0.07] text-mint-300">
+    <div className="relative flex flex-col items-center justify-center overflow-hidden rounded-2xl border border-dashed border-white/10 bg-white/[0.015] px-6 py-12 text-center">
+      <div className="pointer-events-none absolute inset-0 bg-dots opacity-40" />
+      <div className="relative mb-4 grid h-12 w-12 place-items-center rounded-2xl border border-mint-400/25 bg-mint-400/[0.08] text-mint-300 shadow-[0_0_30px_-10px_rgba(69,230,174,0.5)]">
         <Icon size={22} />
       </div>
-      <h3 className="font-display text-base font-semibold text-white">{title}</h3>
-      <p className="mt-1.5 max-w-md text-sm leading-relaxed text-slate-400">{description}</p>
-      {action && <div className="mt-5">{action}</div>}
+      <h3 className="relative font-display text-base font-semibold text-white">{title}</h3>
+      <p className="relative mt-1.5 max-w-md text-sm leading-relaxed text-slate-400">{description}</p>
+      {action && <div className="relative mt-5">{action}</div>}
     </div>
   );
 }

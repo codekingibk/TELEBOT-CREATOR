@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import {
   AlertTriangle,
   FileCode2,
@@ -15,6 +16,7 @@ import {
 } from "lucide-react";
 import type { Activity } from "../lib/api";
 import { timeAgo } from "../lib/format";
+import { gsap, reducedMotion } from "../lib/gsap";
 
 const STYLES: Record<string, { icon: LucideIcon; className: string }> = {
   generation: { icon: Sparkles, className: "text-mint-300 border-mint-400/20 bg-mint-400/[0.08]" },
@@ -32,11 +34,30 @@ const STYLES: Record<string, { icon: LucideIcon; className: string }> = {
 };
 
 export function ActivityList({ activities, emptyText = "No activity yet." }: { activities: Activity[]; emptyText?: string }) {
+  const listRef = useRef<HTMLUListElement>(null);
+  const signature = activities.map((activity) => activity.id).join("|");
+
+  // GSAP stagger on mount/refresh; always ends fully visible (clearProps) so lists never stick at opacity 0.
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el || reducedMotion()) return;
+    const items = el.querySelectorAll("li");
+    if (items.length === 0) return;
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        items,
+        { opacity: 0, y: 8 },
+        { opacity: 1, y: 0, duration: 0.32, stagger: 0.035, ease: "power2.out", clearProps: "opacity,transform" }
+      );
+    }, el);
+    return () => ctx.revert();
+  }, [signature]);
+
   if (activities.length === 0) {
     return <p className="py-6 text-center text-sm text-slate-500">{emptyText}</p>;
   }
   return (
-    <ul className="divide-y divide-white/[0.05]">
+    <ul ref={listRef} className="divide-y divide-white/[0.05]">
       {activities.map((activity) => {
         const style = STYLES[activity.type] || STYLES.info;
         const Icon = style.icon;

@@ -1,10 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { AlertTriangle, Eye, EyeOff, Info, RefreshCcw, Save, Trash2 } from "lucide-react";
+import { AlertTriangle, Eye, EyeOff, Info, RefreshCcw, Save, Smile, Trash2 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
-import { api, errorMessage, type Project, type ProjectDetail, type User } from "../../lib/api";
+import { api, errorMessage, type ProjectDetail, type User } from "../../lib/api";
 import { formatDate } from "../../lib/format";
-import { ConfirmModal, ErrorAlert, Spinner } from "../ui";
+import { ConfirmModal, ErrorAlert, Spinner, ToggleSwitch } from "../ui";
 
 interface SettingsTabProps {
   project: ProjectDetail;
@@ -20,6 +20,7 @@ export function SettingsTab({ project, onUpdated, onRegenerated, onDeleted }: Se
   const [name, setName] = useState(project.name);
   const [description, setDescription] = useState(project.description || "");
   const [ownerId, setOwnerId] = useState(project.ownerId);
+  const [emojis, setEmojis] = useState(project.blueprint?.emojis !== false);
   const [token, setToken] = useState("");
   const [showToken, setShowToken] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -27,6 +28,7 @@ export function SettingsTab({ project, onUpdated, onRegenerated, onDeleted }: Se
 
   const [regenOpen, setRegenOpen] = useState(false);
   const [regenDescription, setRegenDescription] = useState(project.description || "");
+  const [regenEmojis, setRegenEmojis] = useState(project.blueprint?.emojis !== false);
   const [regenerating, setRegenerating] = useState(false);
 
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -36,24 +38,35 @@ export function SettingsTab({ project, onUpdated, onRegenerated, onDeleted }: Se
     setName(project.name);
     setDescription(project.description || "");
     setOwnerId(project.ownerId);
+    setEmojis(project.blueprint?.emojis !== false);
     setToken("");
     setRegenDescription(project.description || "");
-  }, [project.id, project.name, project.description, project.ownerId]);
+    setRegenEmojis(project.blueprint?.emojis !== false);
+  }, [project.id, project.name, project.description, project.ownerId, project.blueprint?.emojis]);
 
   const regenCost = settings?.generationCost ?? 10;
   const canAffordRegen = Boolean(user?.isAdmin) || (user?.credits ?? 0) >= regenCost;
+  const emojiOn = project.blueprint?.emojis !== false;
+
+  const openRegen = () => {
+    setRegenDescription(description || project.description || "");
+    setRegenEmojis(emojis);
+    setRegenOpen(true);
+  };
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
     setSaving(true);
     setSaveError("");
     try {
-      const payload: Record<string, string> = { name, description, ownerId };
+      const payload: Record<string, unknown> = { name, description, ownerId, emojis };
       if (token.trim()) payload.token = token.trim();
       const data = await api<{ project: ProjectDetail }>(`/projects/${project.id}`, { method: "PATCH", json: payload });
       onUpdated(data.project);
       setToken("");
-      push(token.trim() ? "Settings saved. Token updated and bot stopped if it was running." : "Settings saved.", "success");
+      const tokenNote = token.trim() ? " Token updated and bot stopped if it was running." : "";
+      const emojiNote = emojis !== emojiOn ? " Restart the bot to apply the emoji reply setting to a running instance." : "";
+      push(`Settings saved.${tokenNote}${emojiNote}`, "success");
       void refresh();
     } catch (err) {
       setSaveError(errorMessage(err));
@@ -67,7 +80,7 @@ export function SettingsTab({ project, onUpdated, onRegenerated, onDeleted }: Se
     try {
       const data = await api<{ project: ProjectDetail; user: User }>(`/projects/${project.id}/regenerate`, {
         method: "POST",
-        json: { description: regenDescription },
+        json: { description: regenDescription, emojis: regenEmojis },
       });
       applyUser(data.user);
       setRegenOpen(false);
@@ -154,6 +167,39 @@ export function SettingsTab({ project, onUpdated, onRegenerated, onDeleted }: Se
                 </div>
               </div>
             </div>
+
+            <div className="rounded-xl border border-white/[0.07] bg-gradient-to-br from-white/[0.035] to-transparent p-4">
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-white">
+                    <Smile size={15} className="text-violet-300" /> Emoji replies
+                    <span
+                      className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                        emojis
+                          ? "border-mint-400/25 bg-mint-400/10 text-mint-300"
+                          : "border-white/10 bg-white/[0.04] text-slate-400"
+                      }`}
+                    >
+                      {emojis ? "On" : "Off"}
+                    </span>
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                    Prefix built-in replies (calculator, notes, reminders, polls, welcome, admin header) with matching emojis.
+                    Saved into <span className="font-mono text-slate-400">config.js</span> as{" "}
+                    <span className="font-mono text-slate-400">emojis: {emojis ? "true" : "false"}</span>. Restart the bot to apply
+                    to a running instance. Custom command replies and broadcasts are never changed.
+                  </p>
+                </div>
+                <ToggleSwitch checked={emojis} onChange={setEmojis} label="Emoji replies" />
+              </div>
+              <div className={`mt-3 flex flex-wrap gap-1.5 text-[11px] transition ${emojis ? "" : "opacity-35 grayscale"}`}>
+                {["🧮 calc", "📝 note", "⏰ remind", "📊 poll", "🎉 welcome", "🛡 admin"].map((sample) => (
+                  <span key={sample} className="rounded-lg border border-white/[0.07] bg-ink-950/50 px-2 py-1 font-mono text-slate-300">
+                    {sample}
+                  </span>
+                ))}
+              </div>
+            </div>
           </div>
           <div className="mt-5 flex items-center justify-between gap-3">
             <p className="text-[11px] text-slate-500">Changing the token stops a running bot so the new token is used on next start.</p>
@@ -174,7 +220,7 @@ export function SettingsTab({ project, onUpdated, onRegenerated, onDeleted }: Se
                 Run the planner again from an updated description. This stops the bot, rebuilds package.json, config.js, index.js, commands.js and README.md,
                 and clears installed dependencies — manual file edits are replaced.
               </p>
-              <button type="button" className="btn-ghost btn-sm mt-3" onClick={() => setRegenOpen(true)}>
+              <button type="button" className="btn-ghost btn-sm mt-3" onClick={openRegen}>
                 <RefreshCcw size={13} /> Regenerate · {user?.isAdmin ? "free (admin)" : `${regenCost} credits`}
               </button>
             </div>
@@ -208,6 +254,7 @@ export function SettingsTab({ project, onUpdated, onRegenerated, onDeleted }: Se
             ["Telegram bot", `@${project.username}`],
             ["Status", project.status],
             ["Planner", project.blueprint?.planner === "ai" ? "AI planner" : "Built-in planner"],
+            ["Emoji replies", emojiOn ? "Enabled" : "Disabled"],
             ["Token", `••••${project.tokenHint}`],
             ["Files", `${project.fileCount}`],
             ["Generation cost", project.generationCost ? `${project.generationCost} credits` : "Free"],
@@ -250,6 +297,13 @@ export function SettingsTab({ project, onUpdated, onRegenerated, onDeleted }: Se
           minLength={10}
           maxLength={3000}
         />
+        <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] px-3.5 py-3">
+          <div>
+            <p className="text-sm font-medium text-white">Emoji replies</p>
+            <p className="text-[11px] text-slate-500">Include matching emoji prefixes in the regenerated bot</p>
+          </div>
+          <ToggleSwitch checked={regenEmojis} onChange={setRegenEmojis} label="Emoji replies on regenerate" />
+        </div>
         {!canAffordRegen && (
           <p className="mt-2 text-xs text-rose-300">Not enough credits — you need {regenCost - (user?.credits ?? 0)} more.</p>
         )}

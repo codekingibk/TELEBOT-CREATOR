@@ -3,7 +3,10 @@ import { Link } from "wouter";
 import { ShieldCheck } from "lucide-react";
 import { Logo } from "../components/Logo";
 import { OfficialBotLine } from "../components/ui";
+import { Aurora } from "../components/reactbits";
 import { useAuth } from "../context/AuthContext";
+
+const mono = "font-mono text-[12.5px] text-mint-200";
 
 const SECTIONS: { title: string; body: ReactNode }[] = [
   {
@@ -11,9 +14,10 @@ const SECTIONS: { title: string; body: ReactNode }[] = [
     body: (
       <p>
         TeleBot Creator lets you describe a Telegram bot in plain language, then generates editable Node.js source files
-        (<span className="font-mono text-slate-300">package.json</span>, <span className="font-mono text-slate-300">config.js</span>,{" "}
-        <span className="font-mono text-slate-300">index.js</span>, <span className="font-mono text-slate-300">commands.js</span>), installs
-        dependencies, runs the bot on our runner, and offers a file manager, live terminal and AI assistant to help you maintain it.
+        (<span className={mono}>package.json</span>, <span className={mono}>config.js</span>,{" "}
+        <span className={mono}>index.js</span>, <span className={mono}>commands.js</span>, <span className={mono}>README.md</span>),
+        installs dependencies, runs the bot on our runner, and offers a file manager, live terminal and AI assistant to help
+        you maintain it. You can build either on the website or directly inside our official Telegram bot.
       </p>
     ),
   },
@@ -23,13 +27,75 @@ const SECTIONS: { title: string; body: ReactNode }[] = [
       <ul className="list-disc space-y-2 pl-5">
         <li>Account details: your email address, username and a securely hashed password (bcrypt). Passwords are never stored in plain text.</li>
         <li>Bot projects: the name, description, generated files, enabled capabilities, owner ID, settings and logs you create.</li>
-        <li>Bot tokens: the Telegram bot tokens you provide are stored server-side so the runner can start your bot. They are injected at runtime as an environment variable and are never written into generated files, never shown back in full in the interface and redacted before any AI request.</li>
+        <li>
+          Emoji reply preference: whether a generated bot should prefix its built-in replies with emojis. This is stored as{" "}
+          <span className={mono}>emojis: true</span> or <span className={mono}>emojis: false</span> in the project&apos;s{" "}
+          <span className={mono}>config.js</span> (and in the project&apos;s saved blueprint). It is not used for profiling or advertising.
+        </li>
+        <li>
+          Bot tokens: the Telegram bot tokens you provide (on the website or through the official bot) are stored server-side so
+          the runner can start your bot. They are injected at runtime as an environment variable and are never written into
+          generated files, never shown back in full in the interface and redacted before any AI request. Tokens sent in the
+          official Telegram bot&apos;s build flow are deleted from chat after they are saved.
+        </li>
+        <li>
+          Telegram account link: if you connect your account to the official Telegram bot, we store your numeric Telegram user ID
+          and link it one-to-one with your TeleBot Creator account.
+        </li>
         <li>Usage data: credit balances, activity history, AI conversation history tied to your account, and timestamps.</li>
       </ul>
     ),
   },
   {
-    title: "3. Analytics",
+    title: "3. The official Telegram bot and account linking",
+    body: (
+      <>
+        <p>
+          You can also use our services on Telegram via{" "}
+          <a href="https://t.me/Telebot_officialBot" target="_blank" rel="noreferrer" className="font-medium text-mint-300 hover:text-mint-200">
+            @Telebot_officialBot
+          </a>
+          . When you message it, Telegram shares your user ID, chat ID, display name and message content with our runner so we
+          can reply. Questions sent to the official bot are processed by the same AI provider described below.
+        </p>
+        <p className="mt-3">
+          To create bots from Telegram, you first link your website account with a single-use, 6-character code generated from
+          your dashboard. The code expires after 10 minutes and can only be used once; it is sent to the bot as{" "}
+          <span className={mono}>/link CODE</span> or through a <span className={mono}>t.me</span> deep link. Once linked, you can
+          run <span className={mono}>/build</span> to create a bot step by step (description, name, bot token, owner ID and
+          emoji replies), plus <span className={mono}>/projects</span>, <span className={mono}>/credits</span>,{" "}
+          <span className={mono}>/status</span> and <span className={mono}>/unlink</span>. Linking never shares your password, and
+          you can disconnect at any time by sending <span className={mono}>/unlink</span> or by asking us via the bot.
+        </p>
+        <p className="mt-3">
+          Bots created through the official bot use the same credit balance, limits and storage as bots created on the website.
+          Their build conversation (including the bot token you send while building) is kept only as long as needed to finish
+          the build and manage your session; a bot token is deleted from the chat after it is verified and stored.
+        </p>
+      </>
+    ),
+  },
+  {
+    title: "4. Emoji replies and generated bots",
+    body: (
+      <>
+        <p>
+          When you create, regenerate or edit a bot you can choose whether its built-in replies include emoji prefixes. The
+          choice is saved as the <span className={mono}>emojis</span> setting in <span className={mono}>config.js</span> inside
+          your project. When enabled, the generated bot adds matching emojis to built-in replies (for example calculator, notes,
+          reminders, polls, FAQ, welcome messages and admin headers). When disabled, those replies stay plain text. Custom command
+          replies, broadcast messages and AI answers are left as written.
+        </p>
+        <p className="mt-3">
+          Generated bots run as separate Node.js processes. Messages that end users send to a generated bot are processed by that
+          bot and, if the bot uses its built-in AI chat feature, sent to the AI provider described below. TeleBot Creator does
+          not receive analytics or usage data from your generated bots.
+        </p>
+      </>
+    ),
+  },
+  {
+    title: "5. Analytics",
     body: (
       <>
         <p>
@@ -46,32 +112,18 @@ const SECTIONS: { title: string; body: ReactNode }[] = [
     ),
   },
   {
-    title: "4. AI processing",
+    title: "6. AI processing",
     body: (
       <p>
         When you use the bot planner, the AI assistant or debug mode, your prompt, relevant project file contents and
-        recent logs are sent to our AI provider through a free, privacy-respecting OpenAI-compatible endpoint (Pollinations).
-        Bot tokens and token-like strings are redacted before requests leave our server. If the AI provider is
-        unavailable, a built-in deterministic assistant answers instead. Do not paste secrets into prompts.
+        recent logs are sent to our AI provider through free, OpenAI-compatible endpoints. Bot tokens and token-like strings
+        are redacted before requests leave our server. If the AI provider is unavailable, a built-in deterministic assistant
+        answers instead. Do not paste secrets into prompts.
       </p>
     ),
   },
   {
-    title: "5. The official Telegram bot",
-    body: (
-      <p>
-        You can also use our services on Telegram via{" "}
-        <a href="https://t.me/Telebot_officialBot" target="_blank" rel="noreferrer" className="font-medium text-mint-300 hover:text-mint-200">
-          @Telebot_officialBot
-        </a>
-        . When you message it, Telegram shares your user ID, chat ID, display name and message content with our runner so
-        we can reply. Questions sent to the official bot are processed by the same AI provider described above. You can
-        delete your conversation history with the bot inside Telegram at any time.
-      </p>
-    ),
-  },
-  {
-    title: "6. Cookies and sessions",
+    title: "7. Cookies and sessions",
     body: (
       <p>
         We use a single strictly necessary, HTTP-only session cookie to keep you signed in. We do not use advertising
@@ -81,21 +133,22 @@ const SECTIONS: { title: string; body: ReactNode }[] = [
     ),
   },
   {
-    title: "7. Storage, retention and security",
+    title: "8. Storage, retention and security",
     body: (
       <p>
         State is stored in a PostgreSQL database (Neon) with a local file fallback for development. Running bot processes
         receive a sanitised environment with only the variables they need. Files are kept until you delete the project or
-        ask for account deletion. You can delete projects yourself from the workspace settings at any time.
+        ask for account deletion. You can delete projects yourself from the workspace settings at any time, and disconnect your
+        Telegram link from the Dashboard card or with <span className={mono}>/unlink</span> in the official bot.
       </p>
     ),
   },
   {
-    title: "8. Your choices",
+    title: "9. Your choices",
     body: (
       <p>
-        You can access and update your account details, delete projects, clear AI conversations and request account
-        deletion. For deletion or privacy questions, contact us through{" "}
+        You can access and update your account details, delete projects, change emoji replies, unlink Telegram, clear AI
+        conversations and request account deletion. For deletion or privacy questions, contact us through{" "}
         <a href="https://t.me/Telebot_officialBot" target="_blank" rel="noreferrer" className="font-medium text-mint-300 hover:text-mint-200">
           @Telebot_officialBot
         </a>
@@ -104,7 +157,7 @@ const SECTIONS: { title: string; body: ReactNode }[] = [
     ),
   },
   {
-    title: "9. Changes to this policy",
+    title: "10. Changes to this policy",
     body: (
       <p>
         We may update this policy as the service evolves. Material changes will be reflected on this page with a new
@@ -117,23 +170,25 @@ const SECTIONS: { title: string; body: ReactNode }[] = [
 export function PrivacyPage() {
   const { meta } = useAuth();
   return (
-    <div className="min-h-screen">
-      <header className="border-b border-white/[0.06] bg-ink-950/75 backdrop-blur-xl">
+    <div className="relative min-h-screen overflow-hidden">
+      <Aurora className="opacity-40" opacity={0.6} />
+      <div className="pointer-events-none absolute inset-0 -z-10 bg-grid-fade opacity-50" />
+      <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-ink-950/75 backdrop-blur-xl">
         <div className="mx-auto flex h-16 w-full max-w-4xl items-center justify-between px-4 md:px-8">
           <Logo />
           <Link href="/" className="btn-ghost btn-sm">Back to home</Link>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-4xl px-4 py-12 md:px-8">
+      <main className="relative mx-auto w-full max-w-4xl px-4 py-12 md:px-8">
         <span className="eyebrow">
           <ShieldCheck size={13} /> Privacy policy
         </span>
         <h1 className="mt-4 font-display text-3xl font-bold tracking-tight text-white md:text-4xl">Privacy Policy</h1>
-        <p className="mt-2 text-sm text-slate-500">Last updated: December 24, 2026</p>
+        <p className="mt-2 text-sm text-slate-500">Last updated: December 26, 2026</p>
         <p className="mt-6 max-w-3xl text-base leading-relaxed text-slate-400">
-          TeleBot Creator (“we”, “us”) is a tool for generating, running and managing Telegram bots. This policy explains
-          what we collect, why, and the choices you have. We designed the service to collect as little personal data as
-          possible.
+          TeleBot Creator (“we”, “us”) is a tool for generating, running and managing Telegram bots, on the web and through our
+          official Telegram bot. This policy explains what we collect, why, and the choices you have. We designed the service
+          to collect as little personal data as possible.
         </p>
 
         <div className="mt-10 space-y-5">

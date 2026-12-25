@@ -53,6 +53,18 @@ export interface Blueprint {
   customCommands: CustomCommand[];
   faq: { question: string; answer: string }[];
   planner: "ai" | "builtin";
+  emojis?: boolean;
+}
+
+export interface TelegramLinkCode {
+  code: string;
+  expiresAt: string;
+  expiresInSeconds: number;
+  deepLink: string;
+  botUsername: string;
+  botUrl: string;
+  officialBot: OfficialBotInfo;
+  telegramId: string | null;
 }
 
 export interface FileEntry {

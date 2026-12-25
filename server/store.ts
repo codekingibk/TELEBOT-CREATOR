@@ -40,6 +40,7 @@ export interface Blueprint {
   customCommands: CustomCommand[];
   faq: FaqItem[];
   planner: "ai" | "builtin";
+  emojis: boolean;
 }
 
 export interface ProjectRecord {
@@ -150,6 +151,7 @@ function normalizeState(raw: Partial<AppState> | null | undefined): AppState {
       ? raw.projects.map((p) => ({
           ...p,
           features: Array.isArray(p.features) ? p.features : [],
+          blueprint: p.blueprint ? { ...p.blueprint, emojis: p.blueprint.emojis !== false } : p.blueprint,
           files: p.files && typeof p.files === "object" ? p.files : {},
           status: p.status === "running" ? "running" : p.status === "error" ? "error" : "stopped",
           installedAt: p.installedAt || null,

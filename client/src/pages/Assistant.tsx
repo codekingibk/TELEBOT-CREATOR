@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { MessageSquareText, Send, Trash2, Zap } from "lucide-react";
+import { MessageSquareText, Send, Sparkles, Trash2, Zap } from "lucide-react";
 import { ChatThread } from "../components/ChatThread";
 import { ConfirmModal, ErrorAlert, PageHeader, Spinner } from "../components/ui";
+import { Aurora, ShinyText } from "../components/reactbits";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { api, ApiError, errorMessage, type ChatMessage, type User } from "../lib/api";
@@ -90,6 +91,14 @@ export function AssistantPage() {
   return (
     <div>
       <PageHeader
+        eyebrow={
+          <span className="eyebrow">
+            <Sparkles size={12} />
+            <ShinyText speed={3.4} baseColor="rgba(196, 181, 253, 0.9)" shineColor="#ffffff">
+              Always-on guide
+            </ShinyText>
+          </span>
+        }
         title="AI Assistant"
         description="Ask about TeleBot Creator, bot ideas, generated files or debugging. For code-aware help with patches, open a project and use its AI tab."
         actions={
@@ -104,10 +113,11 @@ export function AssistantPage() {
         }
       />
 
-      <div className="panel overflow-hidden">
-        <div className="flex flex-wrap items-center gap-3 border-b border-white/[0.06] px-4 py-3">
-          <span className="grid h-8 w-8 place-items-center rounded-lg border border-violet-400/20 bg-violet-400/10 text-violet-300">
-            <MessageSquareText size={15} />
+      <div className="panel relative overflow-hidden">
+        <Aurora className="opacity-30" opacity={0.5} />
+        <div className="relative flex flex-wrap items-center gap-3 border-b border-white/[0.06] bg-ink-950/40 px-4 py-3">
+          <span className="grid h-9 w-9 place-items-center rounded-xl border border-violet-400/25 bg-violet-400/10 text-violet-300">
+            <MessageSquareText size={16} />
           </span>
           <div>
             <p className="font-display text-sm font-semibold text-white">General assistant</p>
@@ -119,7 +129,7 @@ export function AssistantPage() {
           </span>
         </div>
 
-        <div className="max-h-[56vh] min-h-[320px] overflow-y-auto p-4">
+        <div className="relative max-h-[56vh] min-h-[320px] overflow-y-auto p-4">
           {loading ? (
             <div className="flex items-center justify-center py-16 text-slate-500">
               <Spinner size={22} />
@@ -136,9 +146,9 @@ export function AssistantPage() {
           )}
         </div>
 
-        {error && <div className="px-4 pb-3"><ErrorAlert message={error} /></div>}
+        {error && <div className="relative px-4 pb-3"><ErrorAlert message={error} /></div>}
 
-        <form onSubmit={submit} className="border-t border-white/[0.06] bg-ink-950/40 p-3.5">
+        <form onSubmit={submit} className="relative border-t border-white/[0.06] bg-ink-950/50 p-3.5">
           <div className="flex items-end gap-2">
             <textarea
               className="input min-h-[46px] max-h-36 flex-1 resize-y py-2.5"

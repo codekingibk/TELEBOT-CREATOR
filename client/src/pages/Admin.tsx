@@ -17,7 +17,8 @@ import {
   Zap,
 } from "lucide-react";
 import { ActivityList } from "../components/ActivityList";
-import { ConfirmModal, ErrorAlert, Modal, PageHeader, Spinner, StatusBadge } from "../components/ui";
+import { ConfirmModal, ErrorAlert, Modal, PageHeader, Spinner, StatusBadge, ToggleSwitch } from "../components/ui";
+import { CountUp, ShinyText, SpotlightCard } from "../components/reactbits";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { api, errorMessage, type AdminOverview, type Settings, type User } from "../lib/api";
@@ -175,9 +176,52 @@ export function AdminPage() {
 
   const stats = overview.stats;
 
+  const STAT_CARDS = [
+    {
+      label: "Users",
+      value: stats.users,
+      note: `${stats.admins} admin · ${stats.premium} premium`,
+      icon: Users,
+      color: "text-sky-400 border-sky-400/25 bg-sky-400/[0.08]",
+      spotlight: "rgba(110, 180, 255, 0.14)",
+    },
+    {
+      label: "Projects",
+      value: stats.projects,
+      note: "Generated bots across all users",
+      icon: FolderCode,
+      color: "text-mint-300 border-mint-400/25 bg-mint-400/[0.08]",
+      spotlight: "rgba(69, 230, 174, 0.14)",
+    },
+    {
+      label: "Running now",
+      value: overview.running.running,
+      note: `${overview.running.installing} installing`,
+      icon: Activity,
+      color: "text-mint-300 border-mint-400/25 bg-mint-400/[0.08]",
+      spotlight: "rgba(69, 230, 174, 0.14)",
+    },
+    {
+      label: "Credits in circulation",
+      value: stats.totalCredits,
+      note: "Sum of user balances",
+      icon: Zap,
+      color: "text-amber-300 border-amber-400/25 bg-amber-400/[0.08]",
+      spotlight: "rgba(251, 191, 36, 0.14)",
+    },
+  ];
+
   return (
     <div>
       <PageHeader
+        eyebrow={
+          <span className="eyebrow">
+            <ShieldCheck size={12} />
+            <ShinyText speed={3.4} baseColor="rgba(127, 242, 205, 0.9)" shineColor="#ffffff">
+              Operator console
+            </ShinyText>
+          </span>
+        }
         title="Admin dashboard"
         description="Manage users, credits, pricing, maintenance mode and watch the runner in real time."
         actions={
@@ -196,34 +240,43 @@ export function AdminPage() {
       />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {[
-          { label: "Users", value: stats.users, note: `${stats.admins} admin · ${stats.premium} premium`, icon: Users, color: "text-sky-400 border-sky-400/20 bg-sky-400/[0.08]" },
-          { label: "Projects", value: stats.projects, note: "Generated bots across all users", icon: FolderCode, color: "text-mint-300 border-mint-400/20 bg-mint-400/[0.08]" },
-          { label: "Running now", value: overview.running.running, note: `${overview.running.installing} installing`, icon: Activity, color: "text-mint-300 border-mint-400/20 bg-mint-400/[0.08]" },
-          { label: "Credits in circulation", value: stats.totalCredits.toLocaleString(), note: "Sum of user balances", icon: Zap, color: "text-amber-300 border-amber-400/20 bg-amber-400/[0.08]" },
-        ].map((card) => (
-          <div key={card.label} className="panel p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">{card.label}</span>
-              <span className={`grid h-8 w-8 place-items-center rounded-lg border ${card.color}`}>
-                <card.icon size={15} />
-              </span>
+        {STAT_CARDS.map((card) => (
+          <SpotlightCard key={card.label} className="panel p-5 transition hover:border-white/[0.14]" spotlightColor={card.spotlight}>
+            <div className="relative z-10">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">{card.label}</span>
+                <span className={`grid h-8 w-8 place-items-center rounded-lg border ${card.color}`}>
+                  <card.icon size={15} />
+                </span>
+              </div>
+              <p className="mt-3 font-display text-2xl font-bold text-white">
+                <CountUp to={card.value} />
+              </p>
+              <p className="mt-1 text-xs text-slate-500">{card.note}</p>
             </div>
-            <p className="mt-3 font-display text-2xl font-bold text-white">{card.value}</p>
-            <p className="mt-1 text-xs text-slate-500">{card.note}</p>
-          </div>
+          </SpotlightCard>
         ))}
       </div>
 
       <div className="panel mt-4 grid gap-3 p-4 text-xs text-slate-400 sm:grid-cols-2 lg:grid-cols-4">
         <div className="flex items-center gap-2.5">
-          <Database size={15} className="text-sky-400" />
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-sky-400/20 bg-sky-400/[0.08] text-sky-400">
+            <Database size={13} />
+          </span>
           <span>
             Storage: <strong className="text-slate-200">{overview.persistence === "postgres" ? "PostgreSQL" : "local file fallback"}</strong>
           </span>
         </div>
         <div className="flex items-center gap-2.5">
-          <Send size={15} className={overview.officialBot.running ? "text-mint-300" : "text-amber-300"} />
+          <span
+            className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg border ${
+              overview.officialBot.running
+                ? "border-mint-400/25 bg-mint-400/[0.08] text-mint-300"
+                : "border-amber-400/25 bg-amber-400/[0.08] text-amber-300"
+            }`}
+          >
+            <Send size={13} />
+          </span>
           <span>
             Official bot:{" "}
             <strong className={overview.officialBot.running ? "text-mint-300" : "text-amber-300"}>
@@ -233,25 +286,29 @@ export function AdminPage() {
           </span>
         </div>
         <div className="flex items-center gap-2.5">
-          <Cpu size={15} className="text-violet-300" />
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-violet-400/20 bg-violet-400/[0.08] text-violet-300">
+            <Cpu size={13} />
+          </span>
           <span>
             {overview.system.node} · {overview.system.memoryMb} MB RAM · up {formatUptime(overview.system.uptimeSeconds)}
           </span>
         </div>
         <div className="flex items-center gap-2.5">
-          <Settings2 size={15} className="text-mint-300" />
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-mint-400/25 bg-mint-400/[0.08] text-mint-300">
+            <Settings2 size={13} />
+          </span>
           <span>
             AI planner: <strong className="text-slate-200">{overview.system.aiPlanner ? "enabled" : "off"}</strong> · {overview.realtime.connections} live socket{overview.realtime.connections === 1 ? "" : "s"}
           </span>
         </div>
         {overview.officialBot.lastError && (
-          <div className="sm:col-span-2 lg:col-span-4 rounded-lg border border-rose-500/20 bg-rose-500/[0.06] px-3 py-2 text-rose-200">
+          <div className="rounded-lg border border-rose-500/20 bg-rose-500/[0.06] px-3 py-2 text-rose-200 sm:col-span-2 lg:col-span-4">
             Official bot error: {overview.officialBot.lastError}
           </div>
         )}
       </div>
 
-      <div className="mt-5 flex gap-1 overflow-x-auto rounded-xl border border-white/[0.07] bg-ink-900/60 p-1">
+      <div className="mt-5 flex gap-1 overflow-x-auto rounded-xl border border-white/[0.07] bg-ink-900/60 p-1 backdrop-blur">
         {(
           [
             { id: "users", label: `Users (${stats.users})`, icon: Users },
@@ -268,12 +325,14 @@ export function AdminPage() {
               type="button"
               onClick={() => setTab(item.id)}
               className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition ${
-                active ? "bg-mint-400/12 text-mint-200 shadow-[inset_0_0_0_1px_rgba(69,230,174,0.18)]" : "text-slate-400 hover:bg-white/[0.04] hover:text-slate-200"
+                active
+                  ? "bg-gradient-to-r from-mint-400/15 to-sky-400/10 text-mint-200 shadow-[inset_0_0_0_1px_rgba(69,230,174,0.22)]"
+                  : "text-slate-400 hover:bg-white/[0.04] hover:text-slate-200"
               }`}
             >
               <Icon size={15} /> {item.label}
               {item.id === "settings" && overview.settings.maintenanceEnabled && (
-                <span className="rounded-full bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">maintenance</span>
+                <span className="rounded-full border border-amber-400/25 bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">maintenance</span>
               )}
             </button>
           );
@@ -299,10 +358,10 @@ export function AdminPage() {
                     const isSelf = row.id === currentUser?.id;
                     const busy = rowBusy === row.id;
                     return (
-                      <tr key={row.id} className="hover:bg-white/[0.015]">
+                      <tr key={row.id} className="transition hover:bg-white/[0.02]">
                         <td className="table-cell">
                           <div className="flex items-center gap-3">
-                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-mint-400/25 to-sky-500/25 font-display text-sm font-bold text-mint-200">
+                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-mint-400/30 to-sky-500/30 font-display text-sm font-bold text-mint-200 ring-1 ring-white/10">
                               {row.username.slice(0, 1).toUpperCase()}
                             </span>
                             <div className="min-w-0">
@@ -396,8 +455,9 @@ export function AdminPage() {
 
         {tab === "settings" && form && (
           <form onSubmit={saveSettings} className="grid items-start gap-4 lg:grid-cols-[1fr_340px]">
-            <div className="panel p-5">
-              <h2 className="font-display text-base font-semibold text-white">Pricing & signup</h2>
+            <div className="panel relative overflow-hidden p-5">
+              <div className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-mint-400/60 to-transparent" />
+              <h2 className="font-display text-base font-semibold text-white">Pricing &amp; signup</h2>
               <p className="mt-1 text-xs text-slate-500">Credit costs apply immediately to every user. Admins never pay credits.</p>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 {[
@@ -430,21 +490,12 @@ export function AdminPage() {
                       Locks regular users out of projects, generation, AI and terminal with the message below. Admins keep full access. Sign-in for regular users is blocked too.
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={form.maintenanceEnabled}
-                    onClick={() => setForm({ ...form, maintenanceEnabled: !form.maintenanceEnabled })}
-                    className={`relative h-7 w-12 shrink-0 rounded-full border transition ${
-                      form.maintenanceEnabled ? "border-amber-400/40 bg-amber-400/30" : "border-white/10 bg-white/[0.05]"
-                    }`}
-                  >
-                    <span
-                      className={`absolute top-0.5 h-[22px] w-[22px] rounded-full bg-white shadow transition-all ${
-                        form.maintenanceEnabled ? "left-[22px]" : "left-0.5"
-                      }`}
-                    />
-                  </button>
+                  <ToggleSwitch
+                    checked={form.maintenanceEnabled}
+                    onChange={(next) => setForm({ ...form, maintenanceEnabled: next })}
+                    label="Maintenance mode"
+                    tone="amber"
+                  />
                 </div>
                 <div className="mt-4">
                   <label className="label" htmlFor="maintenance-message">Maintenance message</label>
@@ -461,13 +512,13 @@ export function AdminPage() {
 
               <div className="mt-5 flex items-center justify-between gap-3">
                 <p className="text-[11px] text-slate-500">Changes broadcast to open sessions in real time.</p>
-                <button type="submit" className="btn-primary btn-sm" disabled={savingSettings}>
+                <button type="submit" className="btn-primary btn-sm shrink-0" disabled={savingSettings}>
                   {savingSettings ? <Spinner size={13} /> : <Save size={13} />} Save settings
                 </button>
               </div>
             </div>
 
-            <aside className="panel p-5">
+            <aside className="gradient-border overflow-hidden rounded-2xl p-5">
               <h2 className="font-display text-base font-semibold text-white">Live preview</h2>
               <div className="mt-4 space-y-2 text-sm">
                 <div className="flex justify-between rounded-lg border border-white/[0.06] bg-ink-950/50 px-3 py-2">
@@ -520,7 +571,7 @@ export function AdminPage() {
                 </thead>
                 <tbody className="divide-y divide-white/[0.05]">
                   {overview.projects.map((project) => (
-                    <tr key={project.id} className="hover:bg-white/[0.015]">
+                    <tr key={project.id} className="transition hover:bg-white/[0.02]">
                       <td className="table-cell">
                         <p className="font-medium text-white">{project.name}</p>
                         <p className="truncate text-xs text-slate-500">@{project.username}</p>

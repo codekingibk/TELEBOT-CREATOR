@@ -4,6 +4,7 @@ import { api, encodeFilePath, errorMessage, type FileEntry, type ProjectDetail }
 import { formatBytes } from "../../lib/format";
 import type { SocketEvent } from "../../lib/socket";
 import { useToast } from "../../context/ToastContext";
+import { gsap, reducedMotion } from "../../lib/gsap";
 import { ConfirmModal, ErrorAlert, Modal, Spinner } from "../ui";
 
 interface FilesTabProps {
@@ -35,6 +36,7 @@ export function FilesTab({ project, subscribe, onFilesChanged }: FilesTabProps) 
   dirtyRef.current = dirty;
   const activeRef = useRef(activePath);
   activeRef.current = activePath;
+  const listRef = useRef<HTMLUListElement>(null);
 
   const loadFile = useCallback(async (path: string, quiet = false) => {
     if (!quiet) setLoadingFile(true);
@@ -74,6 +76,22 @@ export function FilesTab({ project, subscribe, onFilesChanged }: FilesTabProps) 
       setActivePath(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project.id]);
+
+  // GSAP stagger for the file tree when a project opens; clearProps keeps everything fully visible afterwards.
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el || reducedMotion()) return;
+    const buttons = el.querySelectorAll("li");
+    if (buttons.length === 0) return;
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        buttons,
+        { opacity: 0, x: -8 },
+        { opacity: 1, x: 0, duration: 0.3, stagger: 0.03, ease: "power2.out", clearProps: "opacity,transform" }
+      );
+    }, el);
+    return () => ctx.revert();
   }, [project.id]);
 
   useEffect(() => {
@@ -217,7 +235,7 @@ export function FilesTab({ project, subscribe, onFilesChanged }: FilesTabProps) 
             </button>
           </div>
         </div>
-        <ul className="max-h-[62vh] overflow-y-auto p-1.5">
+        <ul ref={listRef} className="max-h-[62vh] overflow-y-auto p-1.5">
           {files.map((file) => {
             const active = file.path === activePath;
             const Icon = isCodeFile(file.path) ? FileCode2 : FileText;
@@ -249,7 +267,8 @@ export function FilesTab({ project, subscribe, onFilesChanged }: FilesTabProps) 
 
       {/* Editor */}
       <div className="panel overflow-hidden">
-        <div className="flex flex-wrap items-center gap-2 border-b border-white/[0.06] px-3.5 py-2.5">
+        <div className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-mint-400/60 to-transparent" />
+        <div className="flex flex-wrap items-center gap-2 border-b border-white/[0.06] bg-ink-950/40 px-3.5 py-2.5">
           {activePath ? (
             <>
               <span className="font-mono text-[12.5px] font-medium text-slate-200">{activePath}</span>

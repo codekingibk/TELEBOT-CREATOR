@@ -9,7 +9,9 @@ import {
   Menu,
   MessageSquareText,
   PlusCircle,
+  Send,
   ShieldCheck,
+  Sparkles,
   Wrench,
   X,
 } from "lucide-react";
@@ -52,6 +54,29 @@ function NavItems({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
+function TelegramPromo({ url }: { url?: string }) {
+  return (
+    <a
+      href={url || "https://t.me/Telebot_officialBot"}
+      target="_blank"
+      rel="noreferrer"
+      className="group relative block overflow-hidden rounded-xl border border-mint-400/20 bg-gradient-to-br from-mint-400/[0.09] via-ink-900 to-sky-500/[0.08] p-3.5 transition hover:border-mint-400/40"
+    >
+      <div className="pointer-events-none absolute -right-8 -top-10 h-24 w-24 rounded-full bg-mint-400/15 blur-2xl transition group-hover:bg-mint-400/25" />
+      <div className="relative flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-mint-300">
+        <Send size={12} /> Official bot
+      </div>
+      <p className="relative mt-1.5 text-xs leading-relaxed text-slate-400">
+        Build bots from chat with <span className="font-mono text-mint-200">/build</span>.
+      </p>
+      <p className="relative mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-mint-300">
+        @Telebot_officialBot
+        <Sparkles size={11} className="transition group-hover:rotate-12 group-hover:scale-110" />
+      </p>
+    </a>
+  );
+}
+
 export function Shell({ children }: { children: ReactNode }) {
   const { user, settings, logout, meta } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -59,9 +84,12 @@ export function Shell({ children }: { children: ReactNode }) {
 
   if (settings?.maintenanceEnabled && user && !user.isAdmin) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center px-4">
-        <div className="panel w-full max-w-lg p-8 text-center animate-fade-up">
-          <div className="mx-auto mb-5 grid h-14 w-14 place-items-center rounded-2xl border border-amber-400/25 bg-amber-400/10 text-amber-300">
+      <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-4">
+        <div className="pointer-events-none absolute inset-0 bg-grid-fade opacity-70" />
+        <div className="pointer-events-none absolute left-1/2 top-1/3 h-[440px] w-[560px] -translate-x-1/2 rounded-full bg-amber-400/[0.07] blur-3xl" />
+        <div className="panel relative w-full max-w-lg p-8 text-center animate-fade-up">
+          <div className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-amber-300/60 to-transparent" />
+          <div className="mx-auto mb-5 grid h-14 w-14 place-items-center rounded-2xl border border-amber-400/25 bg-amber-400/10 text-amber-300 shadow-[0_0_36px_-12px_rgba(251,191,36,0.6)]">
             <Wrench size={26} />
           </div>
           <h1 className="font-display text-2xl font-bold text-white">Under maintenance</h1>
@@ -78,15 +106,17 @@ export function Shell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen">
+    <div className="relative min-h-screen">
+      <div className="pointer-events-none fixed inset-0 -z-10 bg-grid-fade opacity-50" />
+
       {/* Mobile top bar */}
-      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-white/[0.06] bg-ink-950/85 px-4 py-3 backdrop-blur md:hidden">
+      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-white/[0.06] bg-ink-950/85 px-4 py-3 backdrop-blur-xl md:hidden">
         <Logo />
         <div className="flex items-center gap-2">
           <CreditPill user={user} />
           <button
             type="button"
-            className="rounded-lg border border-white/10 p-2 text-slate-300"
+            className="rounded-lg border border-white/10 bg-white/[0.04] p-2 text-slate-300"
             onClick={() => setMobileOpen((open) => !open)}
             aria-label="Toggle navigation"
           >
@@ -95,7 +125,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       </header>
       {mobileOpen && (
-        <div className="sticky top-[57px] z-30 border-b border-white/[0.06] bg-ink-950/95 px-4 py-4 backdrop-blur md:hidden">
+        <div className="sticky top-[57px] z-30 border-b border-white/[0.06] bg-ink-950/95 px-4 py-4 backdrop-blur-xl md:hidden">
           <NavItems onNavigate={() => setMobileOpen(false)} />
           <div className="mt-4 flex items-center justify-between border-t border-white/[0.06] pt-4">
             <div className="text-sm">
@@ -106,24 +136,27 @@ export function Shell({ children }: { children: ReactNode }) {
               <LogOut size={14} /> Sign out
             </button>
           </div>
-          <OfficialBotLine url={officialUrl} className="mt-3" />
+          <div className="mt-3">
+            <TelegramPromo url={officialUrl} />
+          </div>
         </div>
       )}
 
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-white/[0.06] bg-ink-950/70 px-4 py-5 backdrop-blur md:flex">
-        <div className="px-1.5">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-white/[0.06] bg-ink-950/75 px-4 py-5 backdrop-blur-xl md:flex">
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-mint-400/[0.07] to-transparent" />
+        <div className="relative px-1.5">
           <Logo />
         </div>
-        <div className="mt-8 flex-1">
-          <p className="mb-2 px-3.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-600">Workspace</p>
+        <div className="relative mt-8 flex-1">
+          <p className="mb-2 px-3.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-600">Workspace</p>
           <NavItems />
         </div>
-        <div className="space-y-3">
-          <OfficialBotLine url={officialUrl} />
+        <div className="relative space-y-3">
+          <TelegramPromo url={officialUrl} />
           <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-3">
             <div className="flex items-center gap-2.5">
-              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-mint-400/30 to-sky-500/30 font-display text-sm font-bold text-mint-200">
+              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-mint-400/35 to-sky-500/35 font-display text-sm font-bold text-mint-200 ring-1 ring-white/10">
                 {user?.username?.slice(0, 1).toUpperCase() || "?"}
               </div>
               <div className="min-w-0 flex-1">
@@ -162,7 +195,7 @@ export function Shell({ children }: { children: ReactNode }) {
             </Link>
           </div>
         )}
-        <main className="mx-auto w-full max-w-6xl px-4 py-6 md:px-8 md:py-8">{children}</main>
+        <main className="relative mx-auto w-full max-w-6xl px-4 py-6 md:px-8 md:py-8">{children}</main>
       </div>
     </div>
   );

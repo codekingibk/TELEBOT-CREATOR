@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Bot, Check, FileCode2, MessageSquareText, Sparkles, User, X } from "lucide-react";
 import type { ChatMessage } from "../lib/api";
 import { Spinner } from "./ui";
@@ -34,20 +34,21 @@ export function ChatThread({
 
   if (messages.length === 0 && !busy) {
     return (
-      <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
-        <div className="mb-4 grid h-12 w-12 place-items-center rounded-2xl border border-violet-400/20 bg-violet-400/[0.08] text-violet-300">
+      <div className="relative flex flex-col items-center justify-center px-6 py-12 text-center">
+        <div className="pointer-events-none absolute left-1/2 top-6 h-40 w-64 -translate-x-1/2 rounded-full bg-violet-500/10 blur-3xl" />
+        <div className="relative mb-4 grid h-12 w-12 place-items-center rounded-2xl border border-violet-400/25 bg-violet-400/[0.1] text-violet-300 shadow-[0_0_30px_-10px_rgba(167,139,250,0.6)]">
           <MessageSquareText size={22} />
         </div>
-        <h3 className="font-display text-base font-semibold text-white">{emptyTitle}</h3>
-        <p className="mt-1.5 max-w-md text-sm leading-relaxed text-slate-400">{emptyDescription}</p>
+        <h3 className="relative font-display text-base font-semibold text-white">{emptyTitle}</h3>
+        <p className="relative mt-1.5 max-w-md text-sm leading-relaxed text-slate-400">{emptyDescription}</p>
         {suggestions.length > 0 && (
-          <div className="mt-5 flex flex-wrap justify-center gap-2">
+          <div className="relative mt-5 flex flex-wrap justify-center gap-2">
             {suggestions.map((suggestion) => (
               <button
                 key={suggestion}
                 type="button"
                 onClick={() => onSuggestion(suggestion)}
-                className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs text-slate-300 transition hover:border-violet-400/30 hover:text-violet-200"
+                className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs text-slate-300 transition hover:border-violet-400/35 hover:bg-violet-400/[0.07] hover:text-violet-200"
               >
                 {suggestion}
               </button>
@@ -58,27 +59,31 @@ export function ChatThread({
     );
   }
 
+  const avatar = (isUser: boolean): ReactNode => (
+    <span
+      className={`mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl border ${
+        isUser
+          ? "border-mint-400/25 bg-mint-400/10 text-mint-300"
+          : "border-violet-400/25 bg-violet-400/10 text-violet-300"
+      }`}
+    >
+      {isUser ? <User size={15} /> : <Bot size={15} />}
+    </span>
+  );
+
   return (
     <div className="space-y-4">
       {messages.map((message) => {
         const isUser = message.role === "user";
         return (
           <div key={message.id} className={`flex gap-3 ${isUser ? "flex-row-reverse" : ""}`}>
-            <span
-              className={`mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg border ${
-                isUser
-                  ? "border-mint-400/20 bg-mint-400/10 text-mint-300"
-                  : "border-violet-400/20 bg-violet-400/10 text-violet-300"
-              }`}
-            >
-              {isUser ? <User size={15} /> : <Bot size={15} />}
-            </span>
+            {avatar(isUser)}
             <div className={`min-w-0 max-w-[88%] ${isUser ? "items-end" : ""}`}>
               <div
-                className={`rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+                className={`relative overflow-hidden rounded-2xl px-4 py-3 text-sm leading-relaxed shadow-[0_8px_24px_-18px_rgba(0,0,0,0.9)] ${
                   isUser
-                    ? "rounded-tr-sm border border-mint-400/20 bg-mint-400/[0.08] text-slate-100"
-                    : "rounded-tl-sm border border-white/[0.07] bg-ink-900/90 text-slate-200"
+                    ? "rounded-tr-sm border border-mint-400/25 bg-gradient-to-br from-mint-400/[0.14] via-mint-400/[0.07] to-sky-400/[0.06] text-slate-100"
+                    : "rounded-tl-sm border border-white/[0.08] bg-ink-900/90 text-slate-200"
                 }`}
               >
                 <p className="whitespace-pre-wrap break-words">{message.content}</p>
@@ -89,7 +94,11 @@ export function ChatThread({
                   {message.changes.map((change) => {
                     const changeBusy = changeBusyId === change.id;
                     return (
-                      <div key={change.id} className="rounded-xl border border-sky-400/20 bg-sky-400/[0.04] p-3.5">
+                      <div
+                        key={change.id}
+                        className="relative overflow-hidden rounded-xl border border-sky-400/20 bg-gradient-to-br from-sky-400/[0.07] via-ink-900/70 to-violet-400/[0.04] p-3.5"
+                      >
+                        <span className="pointer-events-none absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/60 to-transparent" />
                         <div className="flex flex-wrap items-center gap-2">
                           <FileCode2 size={14} className="text-sky-400" />
                           <span className="font-mono text-[12.5px] font-medium text-sky-300">{change.path}</span>
@@ -107,7 +116,7 @@ export function ChatThread({
                         </div>
                         <p className="mt-1.5 text-xs leading-relaxed text-slate-400">{change.explanation}</p>
 
-                        <details className="mt-2.5 rounded-lg border border-white/[0.06] bg-ink-950/60">
+                        <details className="mt-2.5 rounded-lg border border-white/[0.06] bg-[#04070d]">
                           <summary className="cursor-pointer px-3 py-2 text-[11px] font-medium text-slate-400 select-none">
                             Preview new file content
                           </summary>
@@ -154,10 +163,10 @@ export function ChatThread({
 
       {busy && (
         <div className="flex gap-3">
-          <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-violet-400/20 bg-violet-400/10 text-violet-300">
+          <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-violet-400/25 bg-violet-400/10 text-violet-300">
             <Sparkles size={15} />
           </span>
-          <div className="flex items-center gap-2.5 rounded-2xl rounded-tl-sm border border-white/[0.07] bg-ink-900/90 px-4 py-3 text-sm text-slate-400">
+          <div className="flex items-center gap-2.5 rounded-2xl rounded-tl-sm border border-white/[0.08] bg-ink-900/90 px-4 py-3 text-sm text-slate-400">
             <Spinner size={14} className="text-violet-300" /> Thinking…
           </div>
         </div>

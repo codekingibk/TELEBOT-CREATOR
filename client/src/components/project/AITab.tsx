@@ -141,7 +141,9 @@ export function AITab({ project, refreshProject }: AITabProps) {
 
   return (
     <div className="panel overflow-hidden">
-      <div className="flex flex-wrap items-center gap-3 border-b border-white/[0.06] px-4 py-3">
+      <div className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-violet-400/70 to-transparent" />
+      <div className="pointer-events-none absolute -right-16 -top-20 h-44 w-44 rounded-full bg-violet-500/10 blur-3xl" />
+      <div className="relative flex flex-wrap items-center gap-3 border-b border-white/[0.06] bg-ink-950/40 px-4 py-3">
         <div className="flex items-center gap-2">
           <span className="grid h-8 w-8 place-items-center rounded-lg border border-violet-400/20 bg-violet-400/10 text-violet-300">
             <MessageSquareText size={15} />

@@ -31,6 +31,14 @@ db.notes = db.notes || {};
 db.reminders = db.reminders || {};
 db.polls = db.polls || {};
 
+// Emoji replies are controlled by "emojis" in config.js (set when the bot is generated).
+const USE_EMOJI = config.emojis === true;
+
+function withEmoji(icon, text) {
+  if (!USE_EMOJI) return text;
+  return icon + " " + text;
+}
+
 function saveDb() {
   try {
     fs.writeFileSync(DB_PATH, JSON.stringify(db, null, 2), "utf8");
@@ -297,26 +305,26 @@ async function askAi(prompt) {
 function handleStart(ctx) {
   const name = ctx.from && ctx.from.first_name ? ctx.from.first_name : "there";
   const lines = [];
-  lines.push("Hi " + name + "! I am " + config.botName + ".");
-  if (config.tagline) lines.push(config.tagline);
+  lines.push(withEmoji("👋", "Hi " + name + "! I am " + config.botName + "."));
+  if (config.tagline) lines.push(withEmoji("✨", config.tagline));
   lines.push("");
   if (config.greeting) lines.push(config.greeting);
-  lines.push("Type /help to see everything I can do.");
+  lines.push(withEmoji("💡", "Type /help to see everything I can do."));
   if (config.websiteUrl) {
     lines.push("");
-    lines.push("Built with TeleBot Creator — " + config.websiteUrl);
+    lines.push(withEmoji("🚀", "Built with TeleBot Creator — " + config.websiteUrl));
   }
   return lines.join("\n");
 }
 
 function handleHelp() {
   const map = buildCommandMap();
-  const lines = [config.botName + " — commands", ""];
+  const lines = [withEmoji("📋", config.botName + " — commands"), ""];
   for (const name of Object.keys(map)) {
     lines.push("/" + name + " — " + map[name].description);
   }
   lines.push("");
-  lines.push("you can also use our services on telegram via @Telebot_officialBot");
+  lines.push(withEmoji("💬", "you can also use our services on telegram via @Telebot_officialBot"));
   return lines.join("\n");
 }
 
@@ -329,22 +337,22 @@ function handleId(ctx) {
 
 function handleNote(ctx) {
   const text = argOf(ctx);
-  if (!text) return "Send a note like this: /note Buy milk tomorrow";
-  if (text.length > 500) return "Notes can be at most 500 characters.";
+  if (!text) return withEmoji("💡", "Send a note like this: /note Buy milk tomorrow");
+  if (text.length > 500) return withEmoji("⚠️", "Notes can be at most 500 characters.");
   const userId = String(ctx.from.id);
   const list = db.notes[userId] || (db.notes[userId] = []);
-  if (list.length >= 50) return "You have reached the 50 note limit. Delete one with /delnote <id>.";
+  if (list.length >= 50) return withEmoji("⚠️", "You have reached the 50 note limit. Delete one with /delnote <id>.");
   const nextId = list.reduce((max, item) => Math.max(max, item.id || 0), 0) + 1;
   const note = { id: nextId, text: text, createdAt: new Date().toISOString() };
   list.push(note);
   saveDb();
-  return "Saved note #" + note.id + ": " + text;
+  return withEmoji("📝", "Saved note #" + note.id + ": " + text);
 }
 
 function handleNotes(ctx) {
   const list = db.notes[String(ctx.from.id)] || [];
-  if (list.length === 0) return "You have no notes yet. Save one with /note <text>.";
-  const lines = ["Your notes:"];
+  if (list.length === 0) return withEmoji("📭", "You have no notes yet. Save one with /note <text>.");
+  const lines = [withEmoji("🗒️", "Your notes:")];
   for (const note of list) lines.push("#" + note.id + " — " + note.text);
   return lines.join("\n");
 }
@@ -352,44 +360,44 @@ function handleNotes(ctx) {
 function handleDelNote(ctx) {
   const raw = argOf(ctx).replace(/^#/, "");
   const id = Number(raw);
-  if (!Number.isInteger(id) || id <= 0) return "Use /delnote <id>, for example /delnote 2. See /notes for ids.";
+  if (!Number.isInteger(id) || id <= 0) return withEmoji("💡", "Use /delnote <id>, for example /delnote 2. See /notes for ids.");
   const userId = String(ctx.from.id);
   const list = db.notes[userId] || [];
   const index = list.findIndex((note) => note.id === id);
-  if (index === -1) return "I could not find note #" + id + ". See /notes for your notes.";
+  if (index === -1) return withEmoji("🔍", "I could not find note #" + id + ". See /notes for your notes.");
   const removed = list.splice(index, 1)[0];
   db.notes[userId] = list;
   saveDb();
-  return "Deleted note #" + removed.id + ".";
+  return withEmoji("🗑️", "Deleted note #" + removed.id + ".");
 }
 
 async function handleWeather(ctx) {
   const city = argOf(ctx);
-  if (!city) return "Tell me a city: /weather Lagos";
+  if (!city) return withEmoji("🌤️", "Tell me a city: /weather Lagos");
   const text = await fetchWeather(city);
-  if (!text) return "I could not fetch weather for " + city + " right now. Check the city name and try again.";
-  return "Weather for " + city + ":\n" + text;
+  if (!text) return withEmoji("⚠️", "I could not fetch weather for " + city + " right now. Check the city name and try again.");
+  return withEmoji("🌤️", "Weather for " + city + ":\n" + text);
 }
 
 function handleJoke() {
   const joke = JOKES[Math.floor(Math.random() * JOKES.length)];
-  return joke.setup + "\n\n" + joke.punchline;
+  return withEmoji("😄", joke.setup) + "\n\n" + withEmoji("😂", joke.punchline);
 }
 
 function handleQuote() {
   const quote = QUOTES[Math.floor(Math.random() * QUOTES.length)];
-  return quote.text + "\n\n— " + quote.author;
+  return withEmoji("💬", quote.text) + "\n\n— " + quote.author;
 }
 
 function handleCalc(ctx) {
   const expression = argOf(ctx);
-  if (!expression) return "Give me a math expression: /calc (12 + 8) * 3";
+  if (!expression) return withEmoji("🧮", "Give me a math expression: /calc (12 + 8) * 3");
   try {
     const result = evaluateExpression(expression);
     const rounded = Math.round(result * 1e10) / 1e10;
-    return expression + " = " + rounded;
+    return withEmoji("🧮", expression + " = " + rounded);
   } catch (error) {
-    return "I could not calculate that (" + error.message + "). Example: /calc 12 * (3 + 4)";
+    return withEmoji("⚠️", "I could not calculate that (" + error.message + "). Example: /calc 12 * (3 + 4)");
   }
 }
 
@@ -409,7 +417,7 @@ function scheduleReminder(telegram, userId, reminder) {
   if (delay > 2147483000) return;
   const timer = setTimeout(async () => {
     try {
-      await telegram.sendMessage(reminder.chatId, "Reminder: " + reminder.text);
+      await telegram.sendMessage(reminder.chatId, withEmoji("⏰", "Reminder: " + reminder.text));
     } catch (error) {
       console.error("[reminder] delivery failed:", error.message);
     }
@@ -422,14 +430,14 @@ function scheduleReminder(telegram, userId, reminder) {
 function handleRemind(ctx) {
   const input = argOf(ctx);
   const match = input.match(/^(\d+)\s+([\s\S]+)$/);
-  if (!match) return "Use /remind <minutes> <text>. Example: /remind 10 Take the cake out of the oven";
+  if (!match) return withEmoji("⏰", "Use /remind <minutes> <text>. Example: /remind 10 Take the cake out of the oven");
   const minutes = Number(match[1]);
   const text = match[2].trim();
-  if (!Number.isFinite(minutes) || minutes < 1) return "Minutes must be at least 1.";
-  if (minutes > 1440) return "Reminders can be set up to 24 hours (1440 minutes) ahead.";
+  if (!Number.isFinite(minutes) || minutes < 1) return withEmoji("⚠️", "Minutes must be at least 1.");
+  if (minutes > 1440) return withEmoji("⚠️", "Reminders can be set up to 24 hours (1440 minutes) ahead.");
   const userId = String(ctx.from.id);
   const list = reminderList(userId);
-  if (list.length >= 20) return "You already have 20 active reminders. Wait for one to finish.";
+  if (list.length >= 20) return withEmoji("⚠️", "You already have 20 active reminders. Wait for one to finish.");
   const reminder = {
     id: Date.now().toString(36) + Math.floor(Math.random() * 1000).toString(36),
     text: text.slice(0, 300),
@@ -439,13 +447,13 @@ function handleRemind(ctx) {
   list.push(reminder);
   persistReminders(userId, list);
   scheduleReminder(ctx.telegram, userId, reminder);
-  return "Reminder set for " + minutes + " minute" + (minutes === 1 ? "" : "s") + " from now: " + reminder.text;
+  return withEmoji("⏰", "Reminder set for " + minutes + " minute" + (minutes === 1 ? "" : "s") + " from now: " + reminder.text);
 }
 
 function handleReminders(ctx) {
   const list = reminderList(String(ctx.from.id));
-  if (list.length === 0) return "You have no active reminders. Set one with /remind <minutes> <text>.";
-  const lines = ["Active reminders:"];
+  if (list.length === 0) return withEmoji("📭", "You have no active reminders. Set one with /remind <minutes> <text>.");
+  const lines = [withEmoji("⏳", "Active reminders:")];
   for (const reminder of list) {
     const minutesLeft = Math.max(1, Math.ceil((reminder.dueAt - Date.now()) / 60000));
     lines.push("- in " + minutesLeft + " min: " + reminder.text);
@@ -462,7 +470,7 @@ export function restoreReminders(telegram) {
     const userId = entry[0];
     for (const reminder of entry[1]) {
       if (reminder.dueAt <= Date.now()) {
-        telegram.sendMessage(reminder.chatId, "Reminder: " + reminder.text).catch(() => {});
+        telegram.sendMessage(reminder.chatId, withEmoji("⏰", "Reminder: " + reminder.text)).catch(() => {});
         persistReminders(userId, reminderList(userId).filter((item) => item.id !== reminder.id));
       } else {
         scheduleReminder(telegram, userId, reminder);
@@ -472,7 +480,7 @@ export function restoreReminders(telegram) {
 }
 
 function formatPoll(poll) {
-  const lines = ["Poll: " + poll.question, ""];
+  const lines = [withEmoji("📊", "Poll: " + poll.question), ""];
   const choices = Object.values(poll.votes || {});
   poll.options.forEach((option, index) => {
     let count = 0;
@@ -502,8 +510,8 @@ function trimPolls() {
 async function handlePoll(ctx) {
   const input = argOf(ctx);
   const parts = input.split("|").map((part) => part.trim()).filter(Boolean);
-  if (parts.length < 3) return "Use /poll Question | Option A | Option B. Add up to 6 options separated by |.";
-  if (parts.length > 7) return "A poll can have one question and up to 6 options.";
+  if (parts.length < 3) return withEmoji("📊", "Use /poll Question | Option A | Option B. Add up to 6 options separated by |.");
+  if (parts.length > 7) return withEmoji("⚠️", "A poll can have one question and up to 6 options.");
   const pollId = Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36);
   const poll = {
     id: pollId,
@@ -543,16 +551,16 @@ export async function handlePollVote(ctx) {
 
 function handleFaq(ctx) {
   const items = config.faq || [];
-  if (items.length === 0) return "No FAQ entries have been added yet.";
+  if (items.length === 0) return withEmoji("📭", "No FAQ entries have been added yet.");
   const query = argOf(ctx);
   const listing = items.map((item, index) => (index + 1) + ". " + item.question).join("\n");
   if (!query) {
-    return "Frequently asked questions:\n" + listing + "\n\nSend /faq <number> to read an answer.";
+    return withEmoji("❓", "Frequently asked questions:") + "\n" + listing + "\n\nSend /faq <number> to read an answer.";
   }
   const num = Number(query.replace(/^#/, ""));
   if (Number.isInteger(num) && num >= 1 && num <= items.length) {
     const item = items[num - 1];
-    return item.question + "\n\n" + item.answer;
+    return withEmoji("📖", item.question) + "\n\n" + item.answer;
   }
   const words = query.toLowerCase().split(/\s+/).filter((word) => word.length > 2);
   let best = null;
@@ -566,19 +574,19 @@ function handleFaq(ctx) {
       bestScore = score;
     }
   }
-  if (best) return best.question + "\n\n" + best.answer;
-  return "I could not match that question. Here is the list:\n" + listing;
+  if (best) return withEmoji("📖", best.question) + "\n\n" + best.answer;
+  return withEmoji("🤔", "I could not match that question. Here is the list:") + "\n" + listing;
 }
 
 async function handleAsk(ctx) {
   const prompt = argOf(ctx);
-  if (!prompt) return "Ask me anything: /ask Explain black holes in two sentences";
+  if (!prompt) return withEmoji("💡", "Ask me anything: /ask Explain black holes in two sentences");
   if (typeof ctx.sendChatAction === "function") await ctx.sendChatAction("typing").catch(() => {});
   try {
     return await askAi(prompt);
   } catch (error) {
     console.error("[ai] request failed:", error.message);
-    return "The AI service is busy right now. Please try again in a moment.";
+    return withEmoji("⚠️", "The AI service is busy right now. Please try again in a moment.");
   }
 }
 
@@ -586,13 +594,13 @@ export async function handleFreeText(ctx, text) {
   if (!config.capabilities.includes("ai_chat")) return null;
   const prompt = String(text || "").trim();
   if (!prompt) return null;
-  if (prompt.length > 1500) return "That message is a little long. Please keep questions under 1500 characters.";
+  if (prompt.length > 1500) return withEmoji("⚠️", "That message is a little long. Please keep questions under 1500 characters.");
   if (typeof ctx.sendChatAction === "function") await ctx.sendChatAction("typing").catch(() => {});
   try {
     return await askAi(prompt);
   } catch (error) {
     console.error("[ai] free text failed:", error.message);
-    return "The AI service is busy right now. Please try again in a moment, or use /help to see my commands.";
+    return withEmoji("⚠️", "The AI service is busy right now. Please try again in a moment, or use /help to see my commands.");
   }
 }
 
@@ -607,7 +615,7 @@ function handleAdmin(ctx) {
   const totalMessages = users.reduce((sum, user) => sum + (user.messageCount || 0), 0);
   const activeReminders = Object.values(db.reminders).reduce((sum, list) => sum + (list ? list.length : 0), 0);
   const lines = [
-    "Admin overview — " + config.botName,
+    withEmoji("🛠️", "Admin overview — " + config.botName),
     "",
     "Users seen: " + users.length,
     "Messages handled: " + totalMessages,
@@ -622,9 +630,9 @@ function handleAdmin(ctx) {
 async function handleBroadcast(ctx) {
   if (!isOwner(ctx)) return "Only the bot owner can use /broadcast.";
   const message = argOf(ctx);
-  if (!message) return "Use /broadcast <message> to send an announcement to everyone who has used the bot.";
+  if (!message) return withEmoji("📣", "Use /broadcast <message> to send an announcement to everyone who has used the bot.");
   const ids = Object.keys(db.users);
-  if (ids.length === 0) return "No users to broadcast to yet.";
+  if (ids.length === 0) return withEmoji("📭", "No users to broadcast to yet.");
   let sent = 0;
   let failed = 0;
   for (const id of ids) {
@@ -636,7 +644,7 @@ async function handleBroadcast(ctx) {
     }
     await new Promise((resolve) => setTimeout(resolve, 45));
   }
-  return "Broadcast sent to " + sent + " user" + (sent === 1 ? "" : "s") + (failed ? " (" + failed + " failed)" : "") + ".";
+  return withEmoji("📣", "Broadcast sent to " + sent + " user" + (sent === 1 ? "" : "s") + (failed ? " (" + failed + " failed)" : "") + ".");
 }
 
 export function handleNewMembers(ctx) {
@@ -646,7 +654,7 @@ export function handleNewMembers(ctx) {
   if (humans.length === 0) return null;
   const names = humans.map((member) => member.first_name || "friend").join(", ");
   const greeting = config.greeting || "Great to have you here.";
-  return "Welcome, " + names + "! " + greeting + "\n\nType /help to see what I can do.";
+  return withEmoji("🎉", "Welcome, " + names + "! " + greeting) + "\n\n" + withEmoji("💡", "Type /help to see what I can do.");
 }
 
 /* ------------------------------ command catalog ----------------------------- */

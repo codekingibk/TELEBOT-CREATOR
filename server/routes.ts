@@ -9,6 +9,7 @@ import {
   validateChangePatch,
   verifyBotToken,
 } from "./agent";
+import { createBotProject, validateEmojiOption } from "./builder";
 import {
   clearSessionCookie,
   maintenanceGate,
@@ -27,7 +28,7 @@ import {
   renameProjectFile,
   writeProjectFile,
 } from "./files";
-import { officialBotStatus } from "./official-bot";
+import { createTelegramLinkCode, officialBotStatus } from "./official-bot";
 import { broadcastAll, broadcastProject, issueWsTicket, realtimeStats } from "./realtime";
 import {
   deleteProjectRuntime,
@@ -309,48 +310,26 @@ export function createApiRouter(): Router {
     rateLimit("generate", 30, 10 * 60_000),
     ah(async (req: AuthedRequest, res) => {
       const user = req.user!;
-      const name = validateName(req.body?.name);
-      const description = validateDescription(req.body?.description);
-      const token = validateToken(req.body?.token);
-      const ownerId = validateOwnerId(req.body?.ownerId);
-      const cost = state.settings.generationCost;
-      if (!canAfford(user, cost)) {
-        throw new HttpError(402, `Not enough credits. Generating a bot costs ${cost} credits and you have ${user.credits}.`);
-      }
-      const verification = await verifyBotToken(token);
-      if (!verification.ok) throw new HttpError(400, verification.error || "Telegram rejected this bot token.");
+      const result = await createBotProject({
+        user,
+        name: req.body?.name,
+        description: req.body?.description,
+        token: req.body?.token,
+        ownerId: req.body?.ownerId,
+        emojis: req.body?.emojis ?? req.body?.useEmojis ?? req.body?.emoji,
+        source: "web",
+      });
+      res.status(201).json({ project: projectDetail(result.project), user: publicUser(user) });
+    })
+  );
 
-      await chargeCredits(user, cost, `Generated bot "${name}"`);
-      try {
-        const blueprint = await planBlueprint({ name, description, token });
-        const files = generateFiles({ name, description, blueprint, ownerId, websiteUrl: config.websiteUrl });
-        const now = new Date().toISOString();
-        const project: ProjectRecord = {
-          id: randomUUID(),
-          userId: user.id,
-          name,
-          username: verification.username || name.toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 24) || "telegram_bot",
-          description,
-          features: blueprint.capabilities,
-          token,
-          ownerId,
-          status: "stopped",
-          blueprint,
-          files,
-          createdAt: now,
-          updatedAt: now,
-          installedAt: null,
-          startedAt: null,
-          lastError: null,
-          generationCost: cost,
-        };
-        state.projects.push(project);
-        await addActivity("generation", `Generated "${name}" with the ${blueprint.planner === "ai" ? "AI" : "built-in"} planner`, user.id, project.id);
-        res.status(201).json({ project: projectDetail(project), user: publicUser(user) });
-      } catch (error) {
-        await refundCredits(user, cost, `Generation failed for "${name}" — refund`).catch(() => {});
-        throw error;
-      }
+  router.post(
+    "/official-bot/link-code",
+    requireAuth,
+    rateLimit("link-code", 30, 10 * 60_000),
+    ah(async (req: AuthedRequest, res) => {
+      const link = createTelegramLinkCode(req.user!.id);
+      res.json({ ...link, officialBot: officialBotInfo(), telegramId: req.user!.telegramId || null });
     })
   );
 
@@ -383,6 +362,19 @@ export function createApiRouter(): Router {
       if (body.ownerId !== undefined) {
         project.ownerId = validateOwnerId(body.ownerId);
         changes.push("owner ID");
+      }
+      if (body.emojis !== undefined) {
+        const emojis = validateEmojiOption(body.emojis, true);
+        project.blueprint = { ...project.blueprint, emojis };
+        const configFile = project.files["config.js"];
+        if (typeof configFile === "string") {
+          let updated = configFile.replace(/("emojis"\s*:\s*)(true|false)/, `$1${emojis}`);
+          if (updated === configFile && !/"emojis"\s*:/.test(configFile)) {
+            updated = configFile.replace(/("websiteUrl"\s*:)/, `"emojis": ${emojis},\n  $1`);
+          }
+          if (updated !== configFile) project.files["config.js"] = updated;
+        }
+        changes.push("emoji setting");
       }
       if (body.token !== undefined && String(body.token).trim() !== project.token) {
         const token = validateToken(body.token);
@@ -427,6 +419,8 @@ export function createApiRouter(): Router {
       const project = loadProject(req);
       const user = req.user!;
       const description = req.body?.description !== undefined ? validateDescription(req.body.description) : project.description;
+      const emojis =
+        req.body?.emojis !== undefined ? validateEmojiOption(req.body.emojis, true) : project.blueprint?.emojis !== false;
       const cost = state.settings.generationCost;
       if (!canAfford(user, cost)) {
         throw new HttpError(402, `Not enough credits. Regenerating costs ${cost} credits and you have ${user.credits}.`);
@@ -434,7 +428,7 @@ export function createApiRouter(): Router {
       await stopProject(project).catch(() => {});
       await chargeCredits(user, cost, `Regenerated bot "${project.name}"`, project.id);
       try {
-        const blueprint = await planBlueprint({ name: project.name, description, token: project.token });
+        const blueprint = await planBlueprint({ name: project.name, description, token: project.token, emojis });
         const files = generateFiles({ name: project.name, description, blueprint, ownerId: project.ownerId, websiteUrl: config.websiteUrl });
         project.description = description;
         project.blueprint = blueprint;

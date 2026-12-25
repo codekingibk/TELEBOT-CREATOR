@@ -165,7 +165,8 @@ export function TerminalTab({ project, initialLogs, subscribe, connected, onProj
   return (
     <div className="space-y-4">
       <div className="panel overflow-hidden">
-        <div className="flex items-center gap-2 border-b border-white/[0.06] px-4 py-2.5">
+        <div className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/60 to-transparent" />
+        <div className="flex items-center gap-2 border-b border-white/[0.06] bg-ink-950/50 px-4 py-2.5">
           <span className="h-2.5 w-2.5 rounded-full bg-rose-400/70" />
           <span className="h-2.5 w-2.5 rounded-full bg-amber-300/70" />
           <span className="h-2.5 w-2.5 rounded-full bg-mint-400/70" />
@@ -180,7 +181,7 @@ export function TerminalTab({ project, initialLogs, subscribe, connected, onProj
 
         <div
           ref={scrollRef}
-          className="h-[54vh] overflow-y-auto bg-[#04070c] p-4 font-mono text-[12.5px] leading-relaxed"
+          className="h-[54vh] overflow-y-auto bg-[#03060b] bg-dots p-4 font-mono text-[12.5px] leading-relaxed"
           onClick={() => inputRef.current?.focus()}
         >
           {lines.length === 0 ? (
@@ -227,7 +228,7 @@ export function TerminalTab({ project, initialLogs, subscribe, connected, onProj
               type="button"
               onClick={() => void runCommand(command)}
               disabled={running}
-              className="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 font-mono text-[11.5px] text-slate-400 transition hover:border-mint-400/30 hover:text-mint-200 disabled:opacity-50"
+              className="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 font-mono text-[11.5px] text-slate-400 transition hover:border-mint-400/35 hover:bg-mint-400/[0.06] hover:text-mint-200 disabled:opacity-50"
             >
               {command}
             </button>
