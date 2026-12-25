@@ -24,7 +24,31 @@ const status: OfficialStatus = {
 };
 
 let bot: Telegraf | null = null;
+let retryTimer: NodeJS.Timeout | null = null;
+let stopped = false;
+let generation = 0;
+let attempt = 0;
+const RETRY_BASE_MS = 10_000;
+const RETRY_MAX_MS = 60_000;
 const lastTextAt = new Map<number, number>();
+
+function clearRetryTimer(): void {
+  if (retryTimer) {
+    clearTimeout(retryTimer);
+    retryTimer = null;
+  }
+}
+
+function scheduleOfficialBotRetry(): void {
+  if (stopped || retryTimer) return;
+  const delay = Math.min(RETRY_MAX_MS, RETRY_BASE_MS * 2 ** Math.min(attempt, 3));
+  attempt += 1;
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    if (stopped) return;
+    launchOfficialBot();
+  }, delay);
+}
 
 export function officialBotStatus(): OfficialStatus {
   return { ...status };
@@ -81,12 +105,21 @@ export function startOfficialBot(): void {
     console.log("[official-bot] TELEGRAM_BOT_TOKEN is not set — official bot disabled.");
     return;
   }
+  stopped = false;
+  clearRetryTimer();
+  launchOfficialBot();
+}
+
+function launchOfficialBot(): void {
+  if (stopped) return;
+  const myGen = ++generation;
   try {
     const options: any = { handlerTimeout: 30000 };
     if (config.telegramApiBase !== "https://api.telegram.org") {
       options.telegram = { apiRoot: config.telegramApiBase };
     }
-    bot = new Telegraf(config.telegramBotToken, options);
+    const instance = new Telegraf(config.telegramBotToken, options);
+    bot = instance;
 
     bot.use(async (_ctx, next) => {
       status.handled += 1;
@@ -209,33 +242,54 @@ export function startOfficialBot(): void {
     ];
     bot.telegram.setMyCommands(commands).catch((error) => console.warn("[official-bot] setMyCommands failed:", error.message));
 
-    bot
+    instance
       .launch(() => {
+        if (myGen !== generation) return;
+        attempt = 0;
         status.running = true;
         status.startedAt = new Date().toISOString();
         status.lastError = null;
         console.log("[official-bot] polling started");
       })
       .then(() => {
+        if (myGen !== generation) return;
         status.running = false;
+        if (!stopped) {
+          console.warn("[official-bot] polling stopped unexpectedly — scheduling retry");
+          scheduleOfficialBotRetry();
+        }
       })
       .catch((error: any) => {
+        if (myGen !== generation) return;
         status.running = false;
         status.lastError = error?.message || String(error);
         console.error("[official-bot] launch failed:", status.lastError);
+        if (!stopped) {
+          const delay = Math.min(RETRY_MAX_MS, RETRY_BASE_MS * 2 ** Math.min(attempt, 3));
+          console.warn(`[official-bot] retrying launch in ${Math.round(delay / 1000)}s`);
+          scheduleOfficialBotRetry();
+        }
       });
   } catch (error: any) {
+    if (myGen !== generation) return;
+    status.running = false;
     status.lastError = error?.message || String(error);
     console.error("[official-bot] failed to initialise:", status.lastError);
+    if (!stopped) scheduleOfficialBotRetry();
   }
 }
 
 export function stopOfficialBot(): void {
+  stopped = true;
+  generation += 1;
+  clearRetryTimer();
+  status.running = false;
   if (bot) {
     try {
       bot.stop("SIGTERM");
     } catch {
       /* ignore */
     }
+    bot = null;
   }
 }
