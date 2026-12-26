@@ -127,18 +127,18 @@ export function DashboardPage() {
 
       {error && <ErrorAlert message={error} className="mb-5" />}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {statCards.map((card) => (
-          <SpotlightCard key={card.label} className="panel p-5 transition hover:border-white/[0.14]" spotlightColor={card.spotlight}>
+          <SpotlightCard key={card.label} className="panel p-3.5 transition hover:border-white/[0.14] sm:p-5" spotlightColor={card.spotlight}>
             <div className="relative z-10">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{card.label}</span>
-                <span className={`grid h-8 w-8 place-items-center rounded-lg border ${card.iconClass}`}>
-                  <card.icon size={15} />
+              <div className="flex items-start justify-between gap-2">
+                <span className="min-w-0 text-[10px] font-semibold uppercase leading-snug tracking-[0.1em] text-slate-500 sm:text-xs sm:tracking-[0.14em]">{card.label}</span>
+                <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg border sm:h-8 sm:w-8 ${card.iconClass}`}>
+                  <card.icon size={14} />
                 </span>
               </div>
-              <p className="mt-3 font-display text-2xl font-bold text-white">{card.value}</p>
-              <p className="mt-1 text-xs text-slate-500">{card.note}</p>
+              <p className="mt-2.5 font-display text-xl font-bold text-white sm:mt-3 sm:text-2xl">{card.value}</p>
+              <p className="mt-1 text-[11px] leading-snug text-slate-500 sm:text-xs">{card.note}</p>
             </div>
           </SpotlightCard>
         ))}

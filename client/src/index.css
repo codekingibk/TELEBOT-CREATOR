@@ -102,7 +102,8 @@
   }
 
   .btn-sm {
-    @apply rounded-lg px-3 py-1.5 text-xs;
+    /* Taller on phones so small action buttons stay comfortable touch targets. */
+    @apply rounded-lg px-3 py-2 text-xs sm:py-1.5;
   }
 
   .input {

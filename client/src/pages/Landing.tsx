@@ -118,7 +118,7 @@ export function LandingPage() {
   return (
     <div className="relative overflow-hidden">
       <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-ink-950/70 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 md:px-8">
+        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-2 px-3 sm:px-4 md:px-8">
           <Logo />
           <nav className="hidden items-center gap-7 text-sm text-slate-400 md:flex">
             <a href="#features" className="transition hover:text-white">Features</a>
@@ -127,15 +127,15 @@ export function LandingPage() {
             <a href="#capabilities" className="transition hover:text-white">Capabilities</a>
             <Link href="/privacy" className="transition hover:text-white">Privacy</Link>
           </nav>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {user ? (
-              <Link href="/app" className="btn-primary btn-sm">
+              <Link href="/app" className="btn-primary btn-sm whitespace-nowrap !px-2.5 sm:!px-3">
                 Open dashboard <ArrowRight size={14} />
               </Link>
             ) : (
               <>
-                <Link href="/login" className="btn-ghost btn-sm">Sign in</Link>
-                <Link href="/register" className="btn-primary btn-sm">Get started</Link>
+                <Link href="/login" className="btn-ghost btn-sm whitespace-nowrap !px-2.5 sm:!px-3">Sign in</Link>
+                <Link href="/register" className="btn-primary btn-sm whitespace-nowrap !px-2.5 sm:!px-3">Get started</Link>
               </>
             )}
           </div>
@@ -147,7 +147,7 @@ export function LandingPage() {
         <Aurora className="-z-10" opacity={1} />
         <Particles className="-z-10" count={30} />
         <div className="bg-grid pointer-events-none absolute inset-0 -z-10" />
-        <div className="relative mx-auto grid w-full max-w-6xl items-center gap-14 px-4 pb-24 pt-16 md:px-8 md:pb-32 md:pt-24 lg:grid-cols-[1.05fr_0.95fr]">
+        <div className="relative mx-auto grid w-full max-w-6xl items-center gap-10 px-4 pb-16 pt-10 sm:gap-14 sm:pb-24 sm:pt-16 md:px-8 md:pb-32 md:pt-24 lg:grid-cols-[1.05fr_0.95fr]">
           <div>
             <span className="eyebrow">
               <Sparkles size={13} />
@@ -217,15 +217,15 @@ export function LandingPage() {
                     <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-mint-400" /> Running
                   </span>
                 </div>
-                <div className="grid grid-cols-[110px_1fr] text-[12px]">
+                <div className="grid grid-cols-[106px_1fr] text-[10.5px] sm:grid-cols-[110px_1fr] sm:text-[12px]">
                   <div className="border-r border-white/[0.06] bg-ink-950/50 p-2 font-mono text-slate-500">
                     {["package.json", "config.js", "index.js", "commands.js", "README.md"].map((file, index) => (
-                      <div key={file} className={`rounded-md px-2 py-1.5 ${index === 2 ? "bg-mint-400/10 text-mint-300" : ""}`}>
+                      <div key={file} className={`truncate rounded-md px-1.5 py-1.5 sm:px-2 ${index === 2 ? "bg-mint-400/10 text-mint-300" : ""}`}>
                         {file}
                       </div>
                     ))}
                   </div>
-                  <div className="bg-[#03060b] p-4 font-mono text-[11.5px] leading-relaxed text-slate-300">
+                  <div className="min-w-0 break-words bg-[#03060b] p-3 font-mono text-[10.5px] leading-relaxed text-slate-300 sm:p-4 sm:text-[11.5px]">
                     <p><span className="text-sky-400">import</span> <span className="text-slate-400">{"{ Telegraf }"}</span> <span className="text-sky-400">from</span> <span className="text-mint-300">"telegraf"</span>;</p>
                     <p><span className="text-sky-400">import</span> config <span className="text-sky-400">from</span> <span className="text-mint-300">"./config.js"</span>;</p>
                     <p><span className="text-sky-400">import</span> <span className="text-slate-400">{"{ buildCommandMap }"}</span> <span className="text-sky-400">from</span> <span className="text-mint-300">"./commands.js"</span>;</p>
@@ -235,7 +235,7 @@ export function LandingPage() {
                     <p><span className="text-sky-400">await</span> bot.launch();</p>
                   </div>
                 </div>
-                <div className="border-t border-white/[0.06] bg-[#04070c] p-4 font-mono text-[11.5px] leading-relaxed">
+                <div className="break-words border-t border-white/[0.06] bg-[#04070c] p-3 font-mono text-[10.5px] leading-relaxed sm:p-4 sm:text-[11.5px]">
                   <p className="text-mint-300">$ npm install --no-audit --no-fund</p>
                   <p className="text-slate-500">added 24 packages in 6s</p>
                   <p className="text-mint-300">$ node index.js</p>
@@ -281,7 +281,7 @@ export function LandingPage() {
       </section>
 
       {/* Features */}
-      <section id="features" className="mx-auto w-full max-w-6xl px-4 py-20 md:px-8">
+      <section id="features" className="mx-auto w-full max-w-6xl px-4 py-14 sm:py-20 md:px-8">
         <div className="max-w-2xl">
           <span className="eyebrow">Everything in one workspace</span>
           <h2 className="mt-4 font-display text-3xl font-bold tracking-tight text-white md:text-4xl">
@@ -316,7 +316,7 @@ export function LandingPage() {
       {/* Telegram + Emoji showcase */}
       <section id="telegram" className="relative border-y border-white/[0.06] bg-ink-900/30">
         <div className="pointer-events-none absolute inset-0 bg-dots opacity-30" />
-        <div className="relative mx-auto w-full max-w-6xl px-4 py-20 md:px-8">
+        <div className="relative mx-auto w-full max-w-6xl px-4 py-14 sm:py-20 md:px-8">
           <div className="max-w-2xl">
             <span className="eyebrow">
               <Send size={13} /> Build from Telegram · Emoji replies
@@ -332,7 +332,7 @@ export function LandingPage() {
 
           <div className="mt-10 grid gap-5 lg:grid-cols-2">
             <SpotlightCard className="panel overflow-hidden p-0" spotlightColor="rgba(110, 180, 255, 0.16)">
-              <div className="relative z-10 flex h-full flex-col p-6">
+              <div className="relative z-10 flex h-full flex-col p-5 sm:p-6">
                 <div className="flex items-center gap-3">
                   <span className="grid h-11 w-11 place-items-center rounded-2xl border border-sky-400/25 bg-sky-400/10 text-sky-400">
                     <Send size={20} />
@@ -390,7 +390,7 @@ export function LandingPage() {
             </SpotlightCard>
 
             <SpotlightCard className="panel overflow-hidden p-0" spotlightColor="rgba(167, 139, 250, 0.16)">
-              <div className="relative z-10 flex h-full flex-col p-6">
+              <div className="relative z-10 flex h-full flex-col p-5 sm:p-6">
                 <div className="flex items-center gap-3">
                   <span className="grid h-11 w-11 place-items-center rounded-2xl border border-violet-400/25 bg-violet-400/10 text-violet-300">
                     <Smile size={20} />
@@ -447,7 +447,7 @@ export function LandingPage() {
       </section>
 
       {/* How it works */}
-      <section id="how" className="mx-auto w-full max-w-6xl px-4 py-20 md:px-8">
+      <section id="how" className="mx-auto w-full max-w-6xl px-4 py-14 sm:py-20 md:px-8">
         <div className="max-w-2xl">
           <span className="eyebrow">From idea to /start in minutes</span>
           <h2 className="mt-4 font-display text-3xl font-bold tracking-tight text-white md:text-4xl">
@@ -474,7 +474,7 @@ export function LandingPage() {
       </section>
 
       {/* Capabilities */}
-      <section id="capabilities" className="mx-auto w-full max-w-6xl px-4 pb-20 md:px-8">
+      <section id="capabilities" className="mx-auto w-full max-w-6xl px-4 pb-14 sm:pb-20 md:px-8">
         <div className="grid items-center gap-10 lg:grid-cols-2">
           <div>
             <span className="eyebrow">Capability catalog</span>
@@ -525,8 +525,8 @@ export function LandingPage() {
       </section>
 
       {/* Credits */}
-      <section className="mx-auto w-full max-w-6xl px-4 pb-20 md:px-8">
-        <div className="gradient-border relative overflow-hidden rounded-3xl p-7 md:p-10">
+      <section className="mx-auto w-full max-w-6xl px-4 pb-14 sm:pb-20 md:px-8">
+        <div className="gradient-border relative overflow-hidden rounded-3xl p-5 sm:p-7 md:p-10">
           <Aurora className="opacity-70" opacity={0.8} />
           <div className="pointer-events-none absolute inset-0 bg-grid-fade opacity-40" />
           <div className="relative grid gap-8 md:grid-cols-[1.2fr_0.8fr] md:items-center">

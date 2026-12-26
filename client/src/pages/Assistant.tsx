@@ -164,7 +164,7 @@ export function AssistantPage() {
               rows={1}
               disabled={sending}
             />
-            <button type="submit" className="btn-primary h-[46px] shrink-0" disabled={sending || !input.trim()}>
+            <button type="submit" aria-label="Send" className="btn-primary h-[46px] shrink-0" disabled={sending || !input.trim()}>
               {sending ? <Spinner size={16} /> : <Send size={15} />}
               <span className="hidden sm:inline">Send</span>
             </button>

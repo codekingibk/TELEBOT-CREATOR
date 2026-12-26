@@ -195,7 +195,7 @@ export function AITab({ project, refreshProject }: AITabProps) {
         <span>Patches are syntax-checked and applied automatically · config.js is never touched</span>
       </div>
 
-      <div className="max-h-[52vh] min-h-[280px] overflow-y-auto p-4">
+      <div className="max-h-[58vh] min-h-[260px] overflow-y-auto p-3 sm:max-h-[52vh] sm:min-h-[280px] sm:p-4">
         {loading ? (
           <div className="flex items-center justify-center py-16 text-slate-500">
             <Spinner size={22} />
@@ -237,7 +237,7 @@ export function AITab({ project, refreshProject }: AITabProps) {
             rows={1}
             disabled={sending}
           />
-          <button type="submit" className="btn-primary h-[46px] shrink-0" disabled={sending || !input.trim()}>
+          <button type="submit" aria-label="Send" className="btn-primary h-[46px] shrink-0" disabled={sending || !input.trim()}>
             {sending ? <Spinner size={16} /> : <Send size={15} />}
             <span className="hidden sm:inline">Send</span>
           </button>

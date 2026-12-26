@@ -25,12 +25,26 @@ export function StatusBadge({ status, className = "" }: { status: ProjectStatus 
   );
 }
 
-export function CreditPill({ user, className = "" }: { user: User | null | undefined; className?: string }) {
+export function CreditPill({
+  user,
+  className = "",
+  compact = false,
+}: {
+  user: User | null | undefined;
+  className?: string;
+  /** Shorter label for narrow mobile headers ("Unlimited" instead of "Unlimited credits"). */
+  compact?: boolean;
+}) {
   if (!user) return null;
+  const label = user.isAdmin
+    ? compact
+      ? "Unlimited"
+      : "Unlimited credits"
+    : `${user.credits.toLocaleString()} credits`;
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full border border-mint-400/25 bg-mint-400/[0.08] px-2.5 py-1 text-xs font-semibold text-mint-300 ${className}`}>
-      <Zap size={12} className="fill-mint-300" />
-      {user.isAdmin ? "Unlimited credits" : `${user.credits.toLocaleString()} credits`}
+    <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-mint-400/25 bg-mint-400/[0.08] px-2.5 py-1 text-xs font-semibold text-mint-300 ${className}`}>
+      <Zap size={12} className="shrink-0 fill-mint-300" />
+      {label}
     </span>
   );
 }

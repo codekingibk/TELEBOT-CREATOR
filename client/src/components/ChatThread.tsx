@@ -34,21 +34,21 @@ export function ChatThread({
 
   if (messages.length === 0 && !busy) {
     return (
-      <div className="relative flex flex-col items-center justify-center px-6 py-12 text-center">
+      <div className="relative flex flex-col items-center justify-center px-2 py-4 text-center sm:px-6 sm:py-12">
         <div className="pointer-events-none absolute left-1/2 top-6 h-40 w-64 -translate-x-1/2 rounded-full bg-violet-500/10 blur-3xl" />
-        <div className="relative mb-4 grid h-12 w-12 place-items-center rounded-2xl border border-violet-400/25 bg-violet-400/[0.1] text-violet-300 shadow-[0_0_30px_-10px_rgba(167,139,250,0.6)]">
-          <MessageSquareText size={22} />
+        <div className="relative mb-2.5 grid h-9 w-9 place-items-center rounded-2xl border border-violet-400/25 bg-violet-400/[0.1] text-violet-300 shadow-[0_0_30px_-10px_rgba(167,139,250,0.6)] sm:mb-4 sm:h-12 sm:w-12">
+          <MessageSquareText size={18} />
         </div>
-        <h3 className="relative font-display text-base font-semibold text-white">{emptyTitle}</h3>
-        <p className="relative mt-1.5 max-w-md text-sm leading-relaxed text-slate-400">{emptyDescription}</p>
+        <h3 className="relative font-display text-[15px] font-semibold text-white sm:text-base">{emptyTitle}</h3>
+        <p className="relative mt-1.5 max-w-md text-xs leading-relaxed text-slate-400 sm:text-sm">{emptyDescription}</p>
         {suggestions.length > 0 && (
-          <div className="relative mt-5 flex flex-wrap justify-center gap-2">
+          <div className="relative mt-3 flex flex-wrap justify-center gap-1.5 sm:mt-5 sm:gap-2">
             {suggestions.map((suggestion) => (
               <button
                 key={suggestion}
                 type="button"
                 onClick={() => onSuggestion(suggestion)}
-                className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs text-slate-300 transition hover:border-violet-400/35 hover:bg-violet-400/[0.07] hover:text-violet-200"
+                className="rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[10.5px] leading-snug text-slate-300 transition hover:border-violet-400/35 hover:bg-violet-400/[0.07] hover:text-violet-200 sm:px-3 sm:py-1.5 sm:text-xs"
               >
                 {suggestion}
               </button>

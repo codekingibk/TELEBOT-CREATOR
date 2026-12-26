@@ -110,13 +110,17 @@ export function Shell({ children }: { children: ReactNode }) {
       <div className="pointer-events-none fixed inset-0 -z-10 bg-grid-fade opacity-50" />
 
       {/* Mobile top bar */}
-      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-white/[0.06] bg-ink-950/85 px-4 py-3 backdrop-blur-xl md:hidden">
+      <header className="sticky top-0 z-40 flex h-14 items-center justify-between gap-2 border-b border-white/[0.06] bg-ink-950/85 px-3 backdrop-blur-xl sm:px-4 md:hidden">
         <Logo />
-        <div className="flex items-center gap-2">
-          <CreditPill user={user} />
+        <div className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2">
+          <CreditPill
+            user={user}
+            compact
+            className="!gap-1 !px-2 !py-1 !text-[11px] sm:!gap-1.5 sm:!px-2.5 sm:!text-xs"
+          />
           <button
             type="button"
-            className="rounded-lg border border-white/10 bg-white/[0.04] p-2 text-slate-300"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-white/10 bg-white/[0.04] text-slate-300"
             onClick={() => setMobileOpen((open) => !open)}
             aria-label="Toggle navigation"
           >
@@ -125,7 +129,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       </header>
       {mobileOpen && (
-        <div className="sticky top-[57px] z-30 border-b border-white/[0.06] bg-ink-950/95 px-4 py-4 backdrop-blur-xl md:hidden">
+        <div className="sticky top-14 z-30 border-b border-white/[0.06] bg-ink-950/95 px-4 py-4 backdrop-blur-xl md:hidden">
           <NavItems onNavigate={() => setMobileOpen(false)} />
           <div className="mt-4 flex items-center justify-between border-t border-white/[0.06] pt-4">
             <div className="text-sm">
