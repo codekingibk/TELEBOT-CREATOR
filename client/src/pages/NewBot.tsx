@@ -91,7 +91,7 @@ export function NewBotPage() {
         />
       </div>
 
-      <form onSubmit={submit} className="grid items-start gap-5 lg:grid-cols-[1fr_360px]">
+      <form onSubmit={submit} className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[1fr_360px]">
         <div className="panel relative overflow-hidden p-5 md:p-6">
           <div className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-mint-400/60 to-transparent" />
           {busy && (
@@ -168,7 +168,7 @@ export function NewBotPage() {
               )}
             </div>
 
-            <div className="grid gap-5 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
               <div>
                 <label htmlFor="bot-token" className="label">Bot token</label>
                 <div className="relative">

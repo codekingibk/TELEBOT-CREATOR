@@ -112,7 +112,7 @@ export function ProjectsPage() {
           }
         />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {projects.map((project) => {
             const busy = Boolean(pending[project.id]);
             const canStart = project.status === "stopped" || project.status === "error";

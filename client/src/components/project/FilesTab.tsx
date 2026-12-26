@@ -208,7 +208,7 @@ export function FilesTab({ project, subscribe, onFilesChanged }: FilesTabProps) 
   };
 
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[240px_1fr]">
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[240px_1fr]">
       {/* File list */}
       <div className="panel overflow-hidden">
         <div className="flex items-center justify-between border-b border-white/[0.06] px-3.5 py-3">

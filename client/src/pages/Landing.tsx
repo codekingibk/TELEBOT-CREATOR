@@ -147,7 +147,7 @@ export function LandingPage() {
         <Aurora className="-z-10" opacity={1} />
         <Particles className="-z-10" count={30} />
         <div className="bg-grid pointer-events-none absolute inset-0 -z-10" />
-        <div className="relative mx-auto grid w-full max-w-6xl items-center gap-10 px-4 pb-16 pt-10 sm:gap-14 sm:pb-24 sm:pt-16 md:px-8 md:pb-32 md:pt-24 lg:grid-cols-[1.05fr_0.95fr]">
+        <div className="relative mx-auto grid w-full max-w-6xl grid-cols-1 items-center gap-10 px-4 pb-16 pt-10 sm:gap-14 sm:pb-24 sm:pt-16 md:px-8 md:pb-32 md:pt-24 lg:grid-cols-[1.05fr_0.95fr]">
           <div>
             <span className="eyebrow">
               <Sparkles size={13} />
@@ -293,7 +293,7 @@ export function LandingPage() {
             assistant help when something breaks.
           </p>
         </div>
-        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {FEATURES.map((feature, index) => (
             <AnimatedContent key={feature.title} delay={index * 0.05} distance={22}>
               <SpotlightCard className="panel group h-full p-5 transition hover:border-mint-400/30">
@@ -330,7 +330,7 @@ export function LandingPage() {
             </p>
           </div>
 
-          <div className="mt-10 grid gap-5 lg:grid-cols-2">
+          <div className="mt-10 grid grid-cols-1 gap-5 lg:grid-cols-2">
             <SpotlightCard className="panel overflow-hidden p-0" spotlightColor="rgba(110, 180, 255, 0.16)">
               <div className="relative z-10 flex h-full flex-col p-5 sm:p-6">
                 <div className="flex items-center gap-3">
@@ -342,7 +342,7 @@ export function LandingPage() {
                     <p className="text-xs text-slate-500">@Telebot_officialBot · one-time link code</p>
                   </div>
                 </div>
-                <div className="mt-5 grid gap-6 sm:grid-cols-[1fr_1fr] sm:items-start">
+                <div className="mt-5 grid grid-cols-1 gap-6 sm:grid-cols-[1fr_1fr] sm:items-start">
                   <ul className="space-y-2.5 text-sm text-slate-400">
                     {[
                       "Generate a 6-character link code from your dashboard",
@@ -400,7 +400,7 @@ export function LandingPage() {
                     <p className="text-xs text-slate-500">A single switch at build time or in project settings</p>
                   </div>
                 </div>
-                <div className="mt-5 grid gap-6 sm:grid-cols-[1fr_1fr] sm:items-start">
+                <div className="mt-5 grid grid-cols-1 gap-6 sm:grid-cols-[1fr_1fr] sm:items-start">
                   <ul className="space-y-2.5 text-sm text-slate-400">
                     {[
                       "Toggle emoji replies when creating a bot or in Settings",
@@ -454,7 +454,7 @@ export function LandingPage() {
             <SplitText text="How it works" by="words" scroll />
           </h2>
         </div>
-        <div className="mt-10 grid gap-4 md:grid-cols-4">
+        <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-4">
           {STEPS.map((step, index) => (
             <AnimatedContent key={step.title} delay={index * 0.08} distance={26}>
               <div className="panel-soft group relative h-full overflow-hidden p-5 transition hover:border-mint-400/25">
@@ -475,7 +475,7 @@ export function LandingPage() {
 
       {/* Capabilities */}
       <section id="capabilities" className="mx-auto w-full max-w-6xl px-4 pb-14 sm:pb-20 md:px-8">
-        <div className="grid items-center gap-10 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-2">
           <div>
             <span className="eyebrow">Capability catalog</span>
             <h2 className="mt-4 font-display text-3xl font-bold tracking-tight text-white md:text-4xl">
@@ -505,7 +505,7 @@ export function LandingPage() {
                   polls for choosing topics, sets reminders before class and answers questions with AI. Add a /about command
                   and a short FAQ.”
                 </p>
-                <div className="mt-4 grid gap-2 text-sm">
+                <div className="mt-4 grid grid-cols-1 gap-2 text-sm">
                   {[
                     "Plans capabilities: notes, reminders, polls, faq, ai_chat, welcome, admin",
                     "Adds custom command /about with a tailored reply",
@@ -529,7 +529,7 @@ export function LandingPage() {
         <div className="gradient-border relative overflow-hidden rounded-3xl p-5 sm:p-7 md:p-10">
           <Aurora className="opacity-70" opacity={0.8} />
           <div className="pointer-events-none absolute inset-0 bg-grid-fade opacity-40" />
-          <div className="relative grid gap-8 md:grid-cols-[1.2fr_0.8fr] md:items-center">
+          <div className="relative grid grid-cols-1 gap-8 md:grid-cols-[1.2fr_0.8fr] md:items-center">
             <div>
               <span className="eyebrow">
                 <Zap size={13} /> Simple credits
@@ -552,7 +552,7 @@ export function LandingPage() {
                 </Link>
               </div>
             </div>
-            <div className="grid gap-2 text-sm">
+            <div className="grid grid-cols-1 gap-2 text-sm">
               {[
                 { label: "Generate a bot", value: settings?.generationCost ?? 10 },
                 { label: "AI assistant reply", value: settings?.chatCost ?? 1 },

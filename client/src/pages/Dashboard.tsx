@@ -144,7 +144,7 @@ export function DashboardPage() {
         ))}
       </div>
 
-      <div className="mt-5 grid items-start gap-5 lg:grid-cols-[1.35fr_1fr]">
+      <div className="mt-5 grid grid-cols-1 items-start gap-5 lg:grid-cols-[1.35fr_1fr]">
         <div className="space-y-5">
           <section className="panel p-5">
             <div className="mb-3 flex items-center justify-between">
@@ -191,7 +191,7 @@ export function DashboardPage() {
             )}
           </section>
 
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <SpotlightCard className="panel p-0 transition hover:border-mint-400/30">
               <Link href="/app/new" className="group relative z-10 flex items-center gap-3 p-4">
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-mint-300 to-sky-500 text-ink-950 shadow-glow">

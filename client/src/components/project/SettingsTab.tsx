@@ -109,7 +109,7 @@ export function SettingsTab({ project, onUpdated, onRegenerated, onDeleted }: Se
   };
 
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[1fr_320px]">
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[1fr_320px]">
       <div className="space-y-4">
         <form onSubmit={save} className="panel p-5">
           <h2 className="font-display text-base font-semibold text-white">Bot settings</h2>
@@ -132,7 +132,7 @@ export function SettingsTab({ project, onUpdated, onRegenerated, onDeleted }: Se
                 required
               />
             </div>
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div>
                 <label className="label" htmlFor="settings-owner">Owner ID</label>
                 <input

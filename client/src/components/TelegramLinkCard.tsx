@@ -145,7 +145,7 @@ export function TelegramLinkCard({ compact = false }: { compact?: boolean }) {
             </p>
           </div>
         </div>
-        <div className="relative mt-4 grid gap-2 sm:grid-cols-2">
+        <div className="relative mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
           {[
             { cmd: "/build", note: "Create a bot step by step" },
             { cmd: "/projects", note: "List your bots and status" },

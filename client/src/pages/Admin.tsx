@@ -258,7 +258,7 @@ export function AdminPage() {
         ))}
       </div>
 
-      <div className="panel mt-4 grid gap-3 p-4 text-xs text-slate-400 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="panel mt-4 grid grid-cols-1 gap-3 p-4 text-xs text-slate-400 sm:grid-cols-2 lg:grid-cols-4">
         <div className="flex items-center gap-2.5">
           <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-sky-400/20 bg-sky-400/[0.08] text-sky-400">
             <Database size={13} />
@@ -547,12 +547,12 @@ export function AdminPage() {
         )}
 
         {tab === "settings" && form && (
-          <form onSubmit={saveSettings} className="grid items-start gap-4 lg:grid-cols-[1fr_340px]">
+          <form onSubmit={saveSettings} className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[1fr_340px]">
             <div className="panel relative overflow-hidden p-5">
               <div className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-mint-400/60 to-transparent" />
               <h2 className="font-display text-base font-semibold text-white">Pricing &amp; signup</h2>
               <p className="mt-1 text-xs text-slate-500">Credit costs apply immediately to every user. Admins never pay credits.</p>
-              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {[
                   { key: "generationCost", label: "Generate / regenerate bot", max: 10000 },
                   { key: "chatCost", label: "AI assistant reply", max: 10000 },
@@ -723,7 +723,7 @@ export function AdminPage() {
         {edit && (
           <form onSubmit={saveEdit} className="space-y-4">
             {editError && <ErrorAlert message={editError} />}
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="label">Username</label>
                 <input className="input" value={edit.username} onChange={(event) => setEdit({ ...edit, username: event.target.value })} minLength={3} maxLength={24} required />
@@ -733,7 +733,7 @@ export function AdminPage() {
                 <input type="email" className="input" value={edit.email} onChange={(event) => setEdit({ ...edit, email: event.target.value })} required />
               </div>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="label">Credits</label>
                 <input

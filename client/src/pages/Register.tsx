@@ -48,7 +48,7 @@ export function RegisterPage() {
         <div className="mb-6 flex justify-center lg:hidden">
           <Logo />
         </div>
-        <div className="grid items-center gap-10 lg:grid-cols-[1.05fr_0.92fr]">
+        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[1.05fr_0.92fr]">
           <div className="hidden lg:block">
             <Logo />
             <span className="eyebrow mt-8">
@@ -132,7 +132,7 @@ export function RegisterPage() {
                     />
                     <p className="mt-1.5 text-xs text-slate-500">3–24 characters: letters, numbers, dots, dashes or underscores.</p>
                   </div>
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                       <label htmlFor="password" className="label">Password</label>
                       <input

@@ -41,7 +41,7 @@ export function LoginPage() {
         <div className="mb-6 flex justify-center lg:hidden">
           <Logo />
         </div>
-        <div className="grid items-center gap-10 lg:grid-cols-[1.05fr_0.92fr]">
+        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[1.05fr_0.92fr]">
           <div className="hidden lg:block">
             <Logo />
             <span className="eyebrow mt-8">
