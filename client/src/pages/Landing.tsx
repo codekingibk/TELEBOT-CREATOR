@@ -1,602 +1,797 @@
+import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import {
   ArrowRight,
-  Bot,
-  Braces,
-  CheckCircle2,
-  Code2,
+  Check,
   FileCode2,
-  FolderCode,
-  KeyRound,
-  Layers,
-  MessageSquareText,
+  Link2,
   Play,
   Send,
   ShieldCheck,
-  Sparkles,
-  SquareTerminal,
   Smile,
-  Wrench,
+  SquareTerminal,
   Zap,
 } from "lucide-react";
 import { Logo } from "../components/Logo";
-import { OfficialBotLine } from "../components/ui";
-import {
-  AnimatedContent,
-  Aurora,
-  BlurText,
-  CountUp,
-  GradientText,
-  Magnet,
-  Marquee,
-  Particles,
-  ShinyText,
-  SpotlightCard,
-  SplitText,
-  StarBorder,
-} from "../components/reactbits";
+import { OfficialBotLine, ToggleSwitch } from "../components/ui";
+import { ChatView, WorkbenchWindow, type ChatBubble, type WorkbenchState } from "../components/WorkbenchWindow";
 import { useAuth } from "../context/AuthContext";
+import { useTour } from "../context/TourContext";
+import { gsap, ScrollTrigger, reducedMotion } from "../lib/gsap";
 
-const FEATURES = [
+const FALLBACK_CAPS = [
+  { id: "notes", label: "Private notes", description: "Save, list and delete personal notes per user.", commands: ["/note", "/notes", "/delnote"] },
+  { id: "weather", label: "Live weather", description: "Current conditions for any city via wttr.in.", commands: ["/weather"] },
+  { id: "jokes", label: "Jokes", description: "Random jokes on demand.", commands: ["/joke"] },
+  { id: "quotes", label: "Quotes", description: "Inspirational quotes with authors.", commands: ["/quote"] },
+  { id: "calculator", label: "Calculator", description: "Safe math expressions without eval.", commands: ["/calc"] },
+  { id: "reminders", label: "Reminders", description: "Timed reminders delivered in chat.", commands: ["/remind", "/reminders"] },
+  { id: "polls", label: "Polls", description: "Inline-button polls with live vote counts.", commands: ["/poll"] },
+  { id: "faq", label: "FAQ", description: "Numbered FAQ with keyword matching.", commands: ["/faq"] },
+  { id: "ai_chat", label: "AI chat", description: "Free-text questions answered by AI.", commands: ["/ask", "(any text)"] },
+  { id: "welcome", label: "Welcome messages", description: "Greets new members in groups.", commands: ["(new members)"] },
+  { id: "admin", label: "Admin tools", description: "Owner overview and broadcast to users.", commands: ["/admin", "/broadcast"] },
+];
+
+const BEATS: { label: string; state: WorkbenchState; title: string; body: string }[] = [
   {
-    icon: Sparkles,
-    title: "Natural-language planning",
-    body: "Describe the bot you want. The agent maps your idea to real capabilities, custom commands, FAQ entries and a greeting.",
+    label: "Plan",
+    state: "plan",
+    title: "The planner reads the sentence.",
+    body: "It chooses capabilities, commands, a greeting and FAQ entries, then writes a blueprint the generator follows. If the AI provider is offline, a built-in planner takes over.",
   },
   {
-    icon: FileCode2,
-    title: "Real, editable source files",
-    body: "Every bot ships with package.json, config.js, index.js, commands.js and README.md — clean Telegraf code you own and can edit live.",
+    label: "Files",
+    state: "files",
+    title: "Real files land in a workspace.",
+    body: "package.json, config.js, index.js, commands.js and README.md — syntax-checked with Node before the bot can start, and editable by you at any time.",
   },
   {
-    icon: Play,
-    title: "Real Node.js runner",
-    body: "One click installs dependencies with npm and spawns node index.js on the server. Logs stream straight into your terminal.",
+    label: "Run",
+    state: "run",
+    title: "Install, start, stream.",
+    body: "Dependencies install on the runner and your bot runs as its own Node.js process. Logs stream to the terminal, and running bots resume after a server restart.",
   },
   {
-    icon: FolderCode,
-    title: "File manager",
-    body: "Create, edit, rename and delete bot files from the browser. Core files are protected and syntax is checked before every start.",
-  },
-  {
-    icon: SquareTerminal,
-    title: "Live terminal",
-    body: "Run ls, cat, node --check, npm install and npm ls against your bot's workspace with real command output.",
-  },
-  {
-    icon: Wrench,
-    title: "AI debugging with patches",
-    body: "Paste an error or hit Debug. The assistant reads your files and logs, then proposes validated patches you apply in one click.",
+    label: "Telegram",
+    state: "chat",
+    title: "It answers in Telegram.",
+    body: "Your bot polls Telegram, replies to commands, saves notes, runs polls and answers questions. The same build works from the web or from @Telebot_officialBot.",
   },
 ];
 
-const STEPS = [
-  { icon: KeyRound, title: "Describe your bot", body: "Give it a name, a plain-English description, your bot token from @BotFather and your Telegram owner ID." },
-  { icon: Layers, title: "Generate the project", body: "The agent plans the blueprint and writes working files — no broken placeholders, no manual boilerplate." },
-  { icon: SquareTerminal, title: "Install and run", body: "Install dependencies, press Start and watch live logs while your bot starts polling Telegram." },
-  { icon: MessageSquareText, title: "Edit, debug, iterate", body: "Change files, ask the AI assistant for patches, restart and keep building — your bots survive server restarts." },
+const OFFICIAL_CHAT: ChatBubble[] = [
+  { from: "user", text: "/build" },
+  { from: "bot", text: "Send a one-line description of the bot you want." },
+  { from: "user", text: "A standup bot that welcomes new members and posts a daily reminder at 9:00." },
+  { from: "bot", text: "Planned: welcome, reminders, admin. Next, send the bot token from @BotFather — I delete it from chat once saved." },
+  { from: "user", text: "123456:AAF…example" },
+  { from: "bot", text: "Token saved and removed from chat. Send your numeric Telegram owner ID." },
 ];
 
-const CAPABILITY_PREVIEW = [
-  "Private notes",
-  "Live weather",
-  "Jokes",
-  "Quotes",
-  "Calculator",
-  "Reminders",
-  "Polls",
-  "FAQ",
-  "AI chat",
-  "Welcome messages",
-  "Admin tools",
-];
+function PinnedStage() {
+  const sectionRef = useRef<HTMLElement>(null);
+  const pinRef = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState(0);
 
-const MARQUEE_ITEMS = [
-  "Natural-language planning",
-  "Real Telegraf files",
-  "Live Node.js runner",
-  "File manager",
-  "Live terminal",
-  "AI patches",
-  "Emoji replies",
-  "Build from Telegram",
-  "No local setup",
-];
+  useEffect(() => {
+    const section = sectionRef.current;
+    const pin = pinRef.current;
+    if (!section || !pin) return;
+    let cancelled = false;
+    const ctx = gsap.context(() => {
+      ScrollTrigger.create({
+        trigger: section,
+        start: "top top",
+        end: "+=300%",
+        pin,
+        pinSpacing: true,
+        anticipatePin: 1,
+        invalidateOnRefresh: true,
+        onUpdate: (self) => {
+          const next = Math.min(BEATS.length - 1, Math.floor(self.progress * BEATS.length + 0.0001));
+          setActive((current) => (current === next ? current : next));
+        },
+      });
+    }, section);
+    ScrollTrigger.refresh();
+    if (typeof document !== "undefined" && document.fonts?.ready) {
+      void document.fonts.ready.then(() => {
+        if (!cancelled) ScrollTrigger.refresh();
+      });
+    }
+    return () => {
+      cancelled = true;
+      ctx.revert();
+    };
+  }, []);
 
-const EMOJI_SAMPLES = [
-  { icon: "🧮", text: "2*(3+4) = 14" },
-  { icon: "📝", text: "Saved note #1: Buy milk" },
-  { icon: "⏰", text: "Reminder set for 5 minutes from now: stretch" },
-  { icon: "📊", text: "Poll: Best language — JS · 0 votes" },
-];
+  const beat = BEATS[active];
+
+  return (
+    <section id="workbench" ref={sectionRef} className="relative border-t border-white/[0.06]">
+      <div ref={pinRef} className="flex h-screen flex-col justify-center py-10">
+        <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-center gap-8 px-5 min-[900px]:grid-cols-[1fr_1.08fr] min-[900px]:gap-10">
+          <div data-tour="stage-words" className="min-w-0">
+            <p className="eyebrow">The workbench</p>
+            <h2 className="mt-3 font-display text-3xl font-bold leading-[1.05] tracking-[-0.03em] text-white sm:text-4xl">
+              From sentence to <span className="font-mono text-[0.88em] font-medium text-signal-300">/start</span>
+            </h2>
+            <ul className="mt-6 space-y-2">
+              {BEATS.map((item, index) => {
+                const isActive = index === active;
+                return (
+                  <li
+                    key={item.label}
+                    className={`border-l-2 pl-4 transition-colors duration-300 ${
+                      isActive ? "border-signal-400" : "border-white/10"
+                    }`}
+                  >
+                    <p className={`text-sm font-semibold ${isActive ? "text-signal-300" : "text-slate-500"}`}>{item.label}</p>
+                    {isActive ? (
+                      <div className="mt-1">
+                        <h3 className="font-display text-xl font-semibold tracking-[-0.02em] text-white sm:text-2xl">
+                          {item.title}
+                        </h3>
+                        <p className="mt-1.5 max-w-md text-sm leading-relaxed text-slate-400">{item.body}</p>
+                      </div>
+                    ) : (
+                      <p className="mt-0.5 text-sm text-slate-500">{item.title}</p>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="mt-6 flex items-center gap-3">
+              <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/[0.08]">
+                <div
+                  className="h-full rounded-full bg-signal-400 transition-[width] duration-300"
+                  style={{ width: `${((active + 1) / BEATS.length) * 100}%` }}
+                />
+              </div>
+              <span className="font-mono text-[11px] text-slate-500">
+                {active + 1} / {BEATS.length}
+              </span>
+            </div>
+          </div>
+          <div className="min-w-0">
+            <WorkbenchWindow key={beat.state} state={beat.state} className="animate-fade-up" />
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function StackedStage() {
+  return (
+    <section id="workbench" className="border-t border-white/[0.06] px-5 py-16 sm:py-20">
+      <div className="mx-auto max-w-6xl">
+        <div data-tour="stage-words">
+          <p className="eyebrow">The workbench</p>
+          <h2 className="mt-3 max-w-2xl font-display text-3xl font-bold leading-[1.05] tracking-[-0.03em] text-white sm:text-[40px]">
+            From sentence to <span className="font-mono text-[0.88em] font-medium text-signal-300">/start</span>
+          </h2>
+          <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-400">
+            One build, four beats. Follow a study-group bot from a typed sentence to a reply in Telegram.
+          </p>
+        </div>
+        <div className="mt-10 space-y-14">
+          {BEATS.map((beat) => (
+            <article key={beat.label} className="grid grid-cols-1 gap-5">
+              <div className="border-l-2 border-signal-400 pl-4">
+                <p className="text-sm font-semibold text-signal-300">{beat.label}</p>
+                <h3 className="mt-1 font-display text-2xl font-semibold tracking-[-0.02em] text-white">{beat.title}</h3>
+                <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-400 sm:text-[15px]">{beat.body}</p>
+              </div>
+              <WorkbenchWindow state={beat.state} />
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
 
 export function LandingPage() {
   const { user, settings, meta } = useAuth();
-  const officialUrl = meta?.officialBot.url;
-  const startHref = user ? "/app" : "/register";
+  const { startTour, isDone } = useTour();
+  const [emojis, setEmojis] = useState(true);
+  const [pinned, setPinned] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      window.matchMedia("(min-width: 900px) and (prefers-reduced-motion: no-preference)").matches
+  );
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const query = window.matchMedia("(min-width: 900px) and (prefers-reduced-motion: no-preference)");
+    const onChange = () => setPinned(query.matches);
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
+
+  useEffect(() => {
+    if (reducedMotion()) return;
+    const root = rootRef.current;
+    if (!root) return;
+    const ctx = gsap.context(() => {
+      gsap.from("[data-hero-item]", {
+        y: 20,
+        autoAlpha: 0,
+        duration: 0.7,
+        stagger: 0.07,
+        ease: "power3.out",
+        clearProps: "opacity,transform,visibility",
+      });
+      gsap.from("[data-hero-window]", {
+        y: 26,
+        autoAlpha: 0,
+        duration: 0.85,
+        delay: 0.1,
+        ease: "power3.out",
+        clearProps: "opacity,transform,visibility",
+      });
+      root.querySelectorAll<HTMLElement>("[data-reveal]").forEach((el) => {
+        gsap.from(el, {
+          y: 18,
+          autoAlpha: 0,
+          duration: 0.7,
+          ease: "power3.out",
+          clearProps: "opacity,transform,visibility",
+          scrollTrigger: { trigger: el, start: "top 85%", once: true },
+        });
+      });
+    }, root);
+    return () => ctx.revert();
+  }, []);
+
+  const startHref = user ? "/app/new" : "/register";
+  const officialUrl = meta?.officialBot.url || "https://t.me/Telebot_officialBot";
+  const signupCredits = settings?.signupCredits ?? 100;
+  const generationCost = settings?.generationCost ?? 10;
+  const chatCost = settings?.chatCost ?? 1;
+  const debugCost = settings?.debugCost ?? 2;
+  const capabilities = meta?.capabilities?.length ? meta.capabilities : FALLBACK_CAPS;
+  const tourLabel = isDone("landing") ? "Replay the tour" : "Take the tour";
 
   return (
-    <div className="relative overflow-hidden">
-      <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-ink-950/70 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-2 px-3 sm:px-4 md:px-8">
+    <div ref={rootRef} className="relative min-h-screen">
+      <a href="#main" className="skip-link">
+        Skip to content
+      </a>
+
+      <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-ink-950/85 backdrop-blur-xl">
+        <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-3 px-5">
           <Logo />
-          <nav className="hidden items-center gap-7 text-sm text-slate-400 md:flex">
-            <a href="#features" className="transition hover:text-white">Features</a>
-            <a href="#telegram" className="transition hover:text-white">Telegram &amp; Emoji</a>
-            <a href="#how" className="transition hover:text-white">How it works</a>
-            <a href="#capabilities" className="transition hover:text-white">Capabilities</a>
-            <Link href="/privacy" className="transition hover:text-white">Privacy</Link>
+          <nav className="ml-4 hidden items-center gap-1 lg:flex" aria-label="Landing sections">
+            <a href="#workbench" className="rounded-lg px-3 py-2 text-sm text-slate-400 transition-colors hover:text-white">
+              How it works
+            </a>
+            <a href="#workspace" className="rounded-lg px-3 py-2 text-sm text-slate-400 transition-colors hover:text-white">
+              Workspace
+            </a>
+            <a href="#capabilities" className="rounded-lg px-3 py-2 text-sm text-slate-400 transition-colors hover:text-white">
+              Capabilities
+            </a>
+            <a href="#credits" className="rounded-lg px-3 py-2 text-sm text-slate-400 transition-colors hover:text-white">
+              Credits
+            </a>
           </nav>
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="ml-auto flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => startTour("landing")}
+              className="btn-ghost btn-sm hidden md:inline-flex"
+            >
+              <Play size={13} /> {tourLabel}
+            </button>
             {user ? (
-              <Link href="/app" className="btn-primary btn-sm whitespace-nowrap !px-2.5 sm:!px-3">
-                Open dashboard <ArrowRight size={14} />
+              <Link href="/app" className="btn-primary btn-sm">
+                Open dashboard
               </Link>
             ) : (
               <>
-                <Link href="/login" className="btn-ghost btn-sm whitespace-nowrap !px-2.5 sm:!px-3">Sign in</Link>
-                <Link href="/register" className="btn-primary btn-sm whitespace-nowrap !px-2.5 sm:!px-3">Get started</Link>
+                <Link href="/login" className="btn-ghost btn-sm">
+                  Sign in
+                </Link>
+                <Link href="/register" className="btn-primary btn-sm">
+                  Get started
+                </Link>
               </>
             )}
           </div>
         </div>
       </header>
 
-      {/* Hero */}
-      <section className="relative isolate">
-        <Aurora className="-z-10" opacity={1} />
-        <Particles className="-z-10" count={30} />
-        <div className="bg-grid pointer-events-none absolute inset-0 -z-10" />
-        <div className="relative mx-auto grid w-full max-w-6xl grid-cols-1 items-center gap-10 px-4 pb-16 pt-10 sm:gap-14 sm:pb-24 sm:pt-16 md:px-8 md:pb-32 md:pt-24 lg:grid-cols-[1.05fr_0.95fr]">
-          <div>
-            <span className="eyebrow">
-              <Sparkles size={13} />
-              <ShinyText speed={3} baseColor="rgba(127, 242, 205, 0.9)" shineColor="#ffffff">
-                Natural language → live Telegram bot
-              </ShinyText>
-            </span>
-            <h1 className="mt-6 font-display text-4xl font-extrabold leading-[1.05] tracking-tight text-white sm:text-5xl lg:text-[3.6rem]">
-              <SplitText text="Describe a bot." by="chars" className="block" delay={0.1} />
-              <span className="mt-1 block">
-                <GradientText
-                  className="font-display text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-5xl lg:text-[3.6rem]"
-                  speed={5}
+      <main id="main">
+        {/* 1 — Hero */}
+        <section className="relative">
+          <div className="blueprint-grid pointer-events-none absolute inset-0 -z-10" aria-hidden="true" />
+          <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-center gap-12 px-5 pb-16 pt-12 md:pt-20 lg:grid-cols-[1.02fr_1fr] lg:gap-10 lg:pb-24 lg:pt-24">
+            <div data-tour="hero-copy" className="min-w-0">
+              <p data-hero-item className="eyebrow">
+                <span className="h-1.5 w-1.5 rounded-full bg-signal-400" aria-hidden="true" />
+                TeleBot Creator workbench
+              </p>
+              <h1
+                data-hero-item
+                className="mt-4 font-display text-[36px] font-extrabold leading-[1.02] tracking-[-0.035em] text-white min-[380px]:text-[46px] sm:text-[60px] lg:text-[62px]"
+              >
+                <span className="block">Describe a bot.</span>
+                <span className="block text-signal-300">Watch it come alive.</span>
+              </h1>
+              <p data-hero-item className="mt-5 max-w-xl text-base leading-relaxed text-slate-400 sm:text-[17px]">
+                Describe the Telegram bot you want. TeleBot Creator writes real Node.js files, installs and runs them on a
+                live runner, and hands you a terminal, file manager and an AI assistant that proposes patches.
+              </p>
+              <div data-hero-item className="mt-7 flex flex-wrap items-center gap-3">
+                <Link href={startHref} className="btn-primary px-5 py-3 text-[15px]">
+                  Build your first bot <ArrowRight size={16} />
+                </Link>
+                <a href="#workbench" className="btn-ghost hidden px-5 py-3 text-[15px] sm:inline-flex">
+                  See how it works
+                </a>
+                <button
+                  type="button"
+                  onClick={() => startTour("landing")}
+                  className="btn-ghost px-5 py-3 text-[15px] md:hidden"
                 >
-                  Watch it come alive.
-                </GradientText>
-              </span>
-            </h1>
-            <BlurText
-              className="mt-6 max-w-xl text-base leading-relaxed text-slate-400 md:text-lg"
-              delay={0.35}
-              text="TeleBot Creator turns a plain-English idea into a working Telegram bot — real Node.js files, real dependency installs, a real runner, live logs, and an AI assistant that fixes what breaks."
-            />
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Magnet padding={70} strength={0.22}>
-                <StarBorder to={startHref} className="star-border--light" color="#a7f7e0" speed={4}>
-                  Build your first bot <ArrowRight size={17} />
-                </StarBorder>
-              </Magnet>
-              <a href="#how" className="btn-ghost px-5 py-3 text-[15px]">
-                See how it works
-              </a>
+                  <Play size={15} /> {tourLabel}
+                </button>
+              </div>
+              <ul data-hero-item className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-400">
+                <li className="inline-flex items-center gap-2">
+                  <Check size={14} className="text-signal-300" aria-hidden="true" /> {signupCredits} free credits on signup
+                </li>
+                <li className="inline-flex items-center gap-2">
+                  <Check size={14} className="text-signal-300" aria-hidden="true" /> Syntax-checked files
+                </li>
+                <li className="inline-flex items-center gap-2">
+                  <Check size={14} className="text-signal-300" aria-hidden="true" /> Live logs and AI patches
+                </li>
+              </ul>
+              <div data-hero-item>
+                <OfficialBotLine url={officialUrl} className="mt-4" />
+              </div>
             </div>
-            <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-500">
-              <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 size={13} className="text-mint-400" /> {settings?.signupCredits ?? 100} free credits on signup
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 size={13} className="text-mint-400" /> No card required
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 size={13} className="text-mint-400" /> Your files stay yours
-              </span>
-            </div>
-            <div className="mt-5">
-              <OfficialBotLine url={officialUrl} className="text-[13px]" />
+
+            <div data-hero-window className="relative min-w-0">
+              <div className="pointer-events-none absolute -inset-3 -z-10 rounded-[22px] border border-white/[0.05]" aria-hidden="true" />
+              <WorkbenchWindow state="hero" />
             </div>
           </div>
+        </section>
 
-          {/* Product mock */}
-          <AnimatedContent className="relative" immediate delay={0.2} distance={26}>
-            <div className="absolute -inset-8 -z-10 rounded-[2.4rem] bg-gradient-to-tr from-mint-400/20 via-sky-500/10 to-violet-500/20 blur-3xl" />
-            <div className="absolute -right-5 -top-5 z-20 hidden animate-float items-center gap-2 rounded-2xl border border-mint-400/25 bg-ink-900/95 px-3.5 py-2 text-xs font-semibold text-mint-200 shadow-card backdrop-blur sm:flex">
-              <Sparkles size={13} /> AI planner + validated patches
-            </div>
-            <div className="absolute -bottom-6 -left-5 z-20 hidden animate-float items-center gap-2 rounded-2xl border border-sky-400/25 bg-ink-900/95 px-3.5 py-2 text-xs font-semibold text-sky-300 shadow-card backdrop-blur [animation-delay:1.4s] sm:flex">
-              <Send size={13} /> Build from Telegram
-            </div>
-            <SpotlightCard className="panel overflow-hidden p-0" spotlightColor="rgba(110, 180, 255, 0.16)">
-              <div className="relative z-10">
-                <div className="flex items-center gap-2 border-b border-white/[0.06] px-4 py-3">
-                  <span className="h-2.5 w-2.5 rounded-full bg-rose-400/80" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-amber-300/80" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-mint-400/80" />
-                  <span className="ml-3 font-mono text-[11px] text-slate-500">mood-bot / workspace</span>
-                  <span className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-mint-400/25 bg-mint-400/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-mint-300">
-                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-mint-400" /> Running
-                  </span>
+        {/* 2 — The one big scroll moment */}
+        {pinned ? <PinnedStage /> : <StackedStage />}
+
+        {/* 3 — Workspace proof bento */}
+        <section id="workspace" className="border-t border-white/[0.06] px-5 py-20 sm:py-24">
+          <div className="mx-auto max-w-6xl">
+            <div data-reveal>
+              <div data-tour="bento-head" className="max-w-2xl">
+                <p className="eyebrow">Inside the workspace</p>
+                <h2 className="mt-3 font-display text-3xl font-bold leading-[1.06] tracking-[-0.03em] text-white sm:text-[40px]">
+                  A real workspace, not a preview.
+                </h2>
+                <p className="mt-4 text-base leading-relaxed text-slate-400">
+                  Every bot opens in a working console: editable files, a live terminal, streamed logs and an assistant that
+                  shows its patch before anything is written.
+                </p>
+              </div>
+
+              <div className="mt-10 grid grid-cols-1 gap-5 lg:grid-cols-12">
+                {/* Files + terminal */}
+                <div className="panel flex flex-col overflow-hidden lg:col-span-7">
+                  <div className="flex items-center gap-2.5 border-b border-white/[0.06] px-5 py-4">
+                    <SquareTerminal size={16} className="text-signal-300" aria-hidden="true" />
+                    <h3 className="font-display text-base font-semibold text-white">Files and terminal, side by side</h3>
+                  </div>
+                  <div className="grid flex-1 grid-cols-1 sm:grid-cols-[168px_1fr]">
+                    <div className="border-b border-white/[0.07] bg-ink-950/60 p-2.5 sm:border-b-0 sm:border-r">
+                      <p className="px-2 py-1.5 font-mono text-[10.5px] text-slate-500">StudyMate/</p>
+                      {["package.json", "config.js", "index.js", "commands.js", "README.md"].map((file) => {
+                        const active = file === "index.js";
+                        return (
+                          <p
+                            key={file}
+                            className={`flex items-center gap-2 rounded-md px-2 py-1.5 font-mono text-[11.5px] ${
+                              active ? "bg-signal-400/10 text-signal-200" : "text-slate-500"
+                            }`}
+                          >
+                            <FileCode2 size={12} className="shrink-0" aria-hidden="true" />
+                            {file}
+                          </p>
+                        );
+                      })}
+                    </div>
+                    <div className="bg-[#0a0b0d] p-4 font-mono text-[11.5px] leading-[1.8] sm:p-5 sm:text-xs">
+                      <p className="text-slate-300">
+                        <span className="text-signal-400">$</span> node --check index.js
+                      </p>
+                      <p className="text-slate-500">syntax ok</p>
+                      <p className="mt-1.5 text-slate-300">
+                        <span className="text-signal-400">$</span> npm install
+                      </p>
+                      <p className="text-slate-500">added 24 packages in 2.1s</p>
+                      <p className="mt-1.5 text-slate-300">
+                        <span className="text-signal-400">$</span> npm start
+                      </p>
+                      <p className="text-signal-200">StudyMate is polling Telegram</p>
+                      <p className="mt-3 text-slate-500">
+                        <span className="text-signal-400">$</span> npm ls
+                      </p>
+                      <p className="text-slate-500">telegraf@4.16.3</p>
+                    </div>
+                  </div>
+                  <p className="border-t border-white/[0.06] px-5 py-3.5 text-xs leading-relaxed text-slate-500">
+                    Save any file with Ctrl/⌘ + S, read command output as it runs, and reinstall or restart from the workspace
+                    header.
+                  </p>
                 </div>
-                <div className="grid grid-cols-[106px_1fr] text-[10.5px] sm:grid-cols-[110px_1fr] sm:text-[12px]">
-                  <div className="border-r border-white/[0.06] bg-ink-950/50 p-2 font-mono text-slate-500">
-                    {["package.json", "config.js", "index.js", "commands.js", "README.md"].map((file, index) => (
-                      <div key={file} className={`truncate rounded-md px-1.5 py-1.5 sm:px-2 ${index === 2 ? "bg-mint-400/10 text-mint-300" : ""}`}>
-                        {file}
+
+                {/* AI patch */}
+                <div className="panel flex flex-col overflow-hidden lg:col-span-5">
+                  <div className="flex items-center gap-2.5 border-b border-white/[0.06] px-5 py-4">
+                    <ShieldCheck size={16} className="text-signal-300" aria-hidden="true" />
+                    <h3 className="font-display text-base font-semibold text-white">AI that proposes, you approve</h3>
+                  </div>
+                  <div className="flex flex-1 flex-col gap-3 bg-[#0a0b0d] p-4 sm:p-5">
+                    <div className="flex justify-end">
+                      <p className="max-w-[90%] rounded-xl rounded-tr-sm border border-signal-400/25 bg-signal-400/[0.1] px-3 py-2 text-[13px] leading-relaxed text-slate-100">
+                        Add a /hello command that replies with a friendly greeting
+                      </p>
+                    </div>
+                    <p className="max-w-[92%] rounded-xl rounded-tl-sm border border-white/[0.08] bg-ink-800 px-3 py-2 text-[13px] leading-relaxed text-slate-200">
+                      I&apos;ll add the command to commands.js. Preview the patch before it is written:
+                    </p>
+                    <div className="rounded-xl border border-white/[0.1] bg-ink-950 p-3.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <FileCode2 size={14} className="text-signal-300" aria-hidden="true" />
+                        <span className="font-mono text-xs font-medium text-slate-100">commands.js</span>
+                        <span className="ml-auto rounded-md border border-white/[0.1] bg-white/[0.03] px-2 py-0.5 text-[11px] font-medium text-slate-400">
+                          pending
+                        </span>
                       </div>
-                    ))}
-                  </div>
-                  <div className="min-w-0 break-words bg-[#03060b] p-3 font-mono text-[10.5px] leading-relaxed text-slate-300 sm:p-4 sm:text-[11.5px]">
-                    <p><span className="text-sky-400">import</span> <span className="text-slate-400">{"{ Telegraf }"}</span> <span className="text-sky-400">from</span> <span className="text-mint-300">"telegraf"</span>;</p>
-                    <p><span className="text-sky-400">import</span> config <span className="text-sky-400">from</span> <span className="text-mint-300">"./config.js"</span>;</p>
-                    <p><span className="text-sky-400">import</span> <span className="text-slate-400">{"{ buildCommandMap }"}</span> <span className="text-sky-400">from</span> <span className="text-mint-300">"./commands.js"</span>;</p>
-                    <p className="mt-2 text-slate-600">// emojis: true → 🧮 📝 ⏰ 📊 prefixes</p>
-                    <p className="text-slate-600">// token injected as process.env.BOT_TOKEN</p>
-                    <p className="mt-2"><span className="text-sky-400">const</span> bot = <span className="text-sky-400">new</span> <span className="text-amber-200">Telegraf</span>(config.token);</p>
-                    <p><span className="text-sky-400">await</span> bot.launch();</p>
+                      <pre className="mt-2.5 overflow-x-auto rounded-lg border border-white/[0.06] bg-[#0a0b0d] p-3 font-mono text-[11px] leading-relaxed text-slate-300">
+                        <code>
+                          bot.command(<span className="text-slate-100">"hello"</span>, (ctx) =&gt;{"\n"}
+                          {"  "}ctx.reply(<span className="rounded-sm bg-signal-400/15 px-1 text-signal-200">"Hey there! 👋"</span>)
+                          {"\n"});
+                        </code>
+                      </pre>
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                        <span className="btn-primary btn-sm pointer-events-none" aria-hidden="true">
+                          <Check size={13} /> Apply patch
+                        </span>
+                        <span className="btn-ghost btn-sm pointer-events-none" aria-hidden="true">
+                          Dismiss
+                        </span>
+                      </div>
+                    </div>
+                    <p className="mt-auto text-xs leading-relaxed text-slate-500">
+                      Patches are syntax-checked before writing. config.js is never touched by the assistant.
+                    </p>
                   </div>
                 </div>
-                <div className="break-words border-t border-white/[0.06] bg-[#04070c] p-3 font-mono text-[10.5px] leading-relaxed sm:p-4 sm:text-[11.5px]">
-                  <p className="text-mint-300">$ npm install --no-audit --no-fund</p>
-                  <p className="text-slate-500">added 24 packages in 6s</p>
-                  <p className="text-mint-300">$ node index.js</p>
-                  <p className="text-slate-300">[bot] connected as @mood_bot</p>
-                  <p className="text-slate-300">[bot] polling started — open Telegram and send /start</p>
-                  <p className="text-slate-500">
-                    <span className="text-mint-300">▍</span>
+
+                {/* Restart-safe strip */}
+                <div className="panel grid grid-cols-1 gap-6 p-5 sm:grid-cols-3 sm:p-6 lg:col-span-12">
+                  <div className="flex items-start gap-3">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] border border-signal-400/25 bg-signal-400/[0.08] text-signal-300">
+                      <Play size={15} aria-hidden="true" />
+                    </span>
+                    <div>
+                      <h3 className="text-sm font-semibold text-white">Restart-safe runners</h3>
+                      <p className="mt-1 text-sm leading-relaxed text-slate-400">
+                        Running bots are recorded and resumed automatically after a server restart.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-start gap-3">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] border border-signal-400/25 bg-signal-400/[0.08] text-signal-300">
+                      <Zap size={15} aria-hidden="true" />
+                    </span>
+                    <div>
+                      <h3 className="text-sm font-semibold text-white">Status pushed live</h3>
+                      <p className="mt-1 text-sm leading-relaxed text-slate-400">
+                        Logs, file changes and bot status stream over WebSocket the moment they happen.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-start gap-3">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] border border-signal-400/25 bg-signal-400/[0.08] text-signal-300">
+                      <ShieldCheck size={15} aria-hidden="true" />
+                    </span>
+                    <div>
+                      <h3 className="text-sm font-semibold text-white">Tokens stay out of files</h3>
+                      <p className="mt-1 text-sm leading-relaxed text-slate-400">
+                        Bot tokens are injected as environment variables and redacted before any AI request.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 4 — Capabilities + one example prompt */}
+        <section id="capabilities" className="border-t border-white/[0.06] px-5 py-20 sm:py-24">
+          <div className="mx-auto max-w-6xl">
+            <div data-reveal>
+              <div data-tour="capabilities-head" className="max-w-2xl">
+                <p className="eyebrow">Capabilities</p>
+                <h2 className="mt-3 font-display text-3xl font-bold leading-[1.06] tracking-[-0.03em] text-white sm:text-[40px]">
+                  {capabilities.length} capabilities. The planner wires the ones you name.
+                </h2>
+                <p className="mt-4 text-base leading-relaxed text-slate-400">
+                  Every bot starts with /start, /help and /id. Mention what you need in your description and the planner
+                  enables it, then writes the handlers into commands.js.
+                </p>
+              </div>
+
+              <div className="mt-10 grid grid-cols-1 items-start gap-10 lg:grid-cols-[1.1fr_0.9fr]">
+                <ul className="divide-y divide-white/[0.06] border-y border-white/[0.06]">
+                  {capabilities.map((cap) => (
+                    <li key={cap.id} className="grid grid-cols-1 gap-1 py-3.5 sm:grid-cols-[190px_1fr] sm:gap-6">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-white">{cap.label}</p>
+                        <p className="truncate font-mono text-[11.5px] text-slate-500">{(cap.commands || []).join(" · ")}</p>
+                      </div>
+                      <p className="text-sm leading-relaxed text-slate-400">{cap.description}</p>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="panel-soft p-5 sm:p-6 lg:sticky lg:top-24">
+                  <p className="flex items-center gap-2 text-xs font-medium text-slate-500">
+                    <Smile size={14} className="text-signal-300" aria-hidden="true" /> Try this prompt
+                  </p>
+                  <blockquote className="mt-3 border-l-2 border-signal-400 pl-4 text-[15px] leading-relaxed text-slate-200">
+                    A friendly study-group assistant that welcomes new members, saves private notes, runs polls to choose
+                    topics, sets reminders before class and answers questions with AI. Add an /about command and a short FAQ.
+                  </blockquote>
+                  <dl className="mt-5 space-y-2.5 border-t border-white/[0.07] pt-4 text-sm">
+                    <div className="grid grid-cols-[92px_1fr] gap-3">
+                      <dt className="text-slate-500">Plans</dt>
+                      <dd className="text-slate-300">notes · reminders · polls · faq · ai_chat · admin</dd>
+                    </div>
+                    <div className="grid grid-cols-[92px_1fr] gap-3">
+                      <dt className="text-slate-500">Writes</dt>
+                      <dd className="text-slate-300">/about custom command, welcome message, FAQ entries</dd>
+                    </div>
+                    <div className="grid grid-cols-[92px_1fr] gap-3">
+                      <dt className="text-slate-500">Ships</dt>
+                      <dd className="text-slate-300">5 files, syntax-checked and ready to install</dd>
+                    </div>
+                  </dl>
+                  <Link href={startHref} className="btn-primary btn-sm mt-6">
+                    Build this bot <ArrowRight size={14} />
+                  </Link>
+                  <p className="mt-2.5 text-xs leading-relaxed text-slate-500">
+                    Costs {generationCost} credits · admins build for free
                   </p>
                 </div>
               </div>
-            </SpotlightCard>
-          </AnimatedContent>
-        </div>
-      </section>
-
-      {/* Marquee */}
-      <section className="border-y border-white/[0.06] bg-white/[0.015] py-4">
-        <Marquee speed={34} copies={2}>
-          {MARQUEE_ITEMS.map((item) => (
-            <span key={item} className="mx-1 inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-white/[0.07] bg-white/[0.03] px-4 py-1.5 text-xs font-medium text-slate-400">
-              <Sparkles size={12} className="text-mint-300" /> {item}
-            </span>
-          ))}
-        </Marquee>
-      </section>
-
-      {/* Stat strip */}
-      <section className="mx-auto grid w-full max-w-6xl grid-cols-2 gap-6 px-4 py-10 md:grid-cols-4 md:px-8">
-        {[
-          { to: 11, label: "Built-in bot capabilities" },
-          { to: 5, label: "Generated files per bot" },
-          { to: 2, label: "Ways to build: web & Telegram" },
-          { to: settings?.signupCredits ?? 100, label: "Free credits on signup" },
-        ].map((stat) => (
-          <div key={stat.label} className="relative pl-4">
-            <span className="absolute left-0 top-1 h-9 w-[3px] rounded-full bg-gradient-to-b from-mint-300 to-sky-500" />
-            <p className="font-display text-3xl font-bold text-white md:text-4xl">
-              <CountUp to={stat.to} duration={1.6} />
-            </p>
-            <p className="mt-1 text-xs text-slate-500 md:text-sm">{stat.label}</p>
-          </div>
-        ))}
-      </section>
-
-      {/* Features */}
-      <section id="features" className="mx-auto w-full max-w-6xl px-4 py-14 sm:py-20 md:px-8">
-        <div className="max-w-2xl">
-          <span className="eyebrow">Everything in one workspace</span>
-          <h2 className="mt-4 font-display text-3xl font-bold tracking-tight text-white md:text-4xl">
-            An IDE, a runner and a debugging partner for{" "}
-            <GradientText from="#7ff2cd" via="#6eb4ff" to="#c4b5fd" speed={6}>Telegram bots</GradientText>
-          </h2>
-          <p className="mt-4 text-base leading-relaxed text-slate-400">
-            No local setup, no half-finished templates. Generate files that actually run, edit them freely, and let the
-            assistant help when something breaks.
-          </p>
-        </div>
-        <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {FEATURES.map((feature, index) => (
-            <AnimatedContent key={feature.title} delay={index * 0.05} distance={22}>
-              <SpotlightCard className="panel group h-full p-5 transition hover:border-mint-400/30">
-                <div className="relative z-10">
-                  <div className="mb-4 flex items-center justify-between">
-                    <div className="grid h-10 w-10 place-items-center rounded-xl border border-mint-400/20 bg-mint-400/[0.08] text-mint-300 transition duration-300 group-hover:scale-110 group-hover:border-mint-400/40">
-                      <feature.icon size={19} />
-                    </div>
-                    <span className="font-mono text-[11px] text-slate-600">0{index + 1}</span>
-                  </div>
-                  <h3 className="font-display text-base font-semibold text-white">{feature.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-400">{feature.body}</p>
-                </div>
-              </SpotlightCard>
-            </AnimatedContent>
-          ))}
-        </div>
-      </section>
-
-      {/* Telegram + Emoji showcase */}
-      <section id="telegram" className="relative border-y border-white/[0.06] bg-ink-900/30">
-        <div className="pointer-events-none absolute inset-0 bg-dots opacity-30" />
-        <div className="relative mx-auto w-full max-w-6xl px-4 py-14 sm:py-20 md:px-8">
-          <div className="max-w-2xl">
-            <span className="eyebrow">
-              <Send size={13} /> Build from Telegram · Emoji replies
-            </span>
-            <h2 className="mt-4 font-display text-3xl font-bold tracking-tight text-white md:text-4xl">
-              Create bots in chat. Make them <GradientText from="#a7f7e0" via="#6eb4ff" to="#c4b5fd" speed={5}>feel alive</GradientText>.
-            </h2>
-            <p className="mt-4 text-base leading-relaxed text-slate-400">
-              The official Telegram bot is a full build surface, and every generated bot can speak with emojis — or without,
-              if you prefer a clean, plain tone.
-            </p>
-          </div>
-
-          <div className="mt-10 grid grid-cols-1 gap-5 lg:grid-cols-2">
-            <SpotlightCard className="panel overflow-hidden p-0" spotlightColor="rgba(110, 180, 255, 0.16)">
-              <div className="relative z-10 flex h-full flex-col p-5 sm:p-6">
-                <div className="flex items-center gap-3">
-                  <span className="grid h-11 w-11 place-items-center rounded-2xl border border-sky-400/25 bg-sky-400/10 text-sky-400">
-                    <Send size={20} />
-                  </span>
-                  <div>
-                    <h3 className="font-display text-lg font-semibold text-white">Build bots without leaving Telegram</h3>
-                    <p className="text-xs text-slate-500">@Telebot_officialBot · one-time link code</p>
-                  </div>
-                </div>
-                <div className="mt-5 grid grid-cols-1 gap-6 sm:grid-cols-[1fr_1fr] sm:items-start">
-                  <ul className="space-y-2.5 text-sm text-slate-400">
-                    {[
-                      "Generate a 6-character link code from your dashboard",
-                      "Send /build — the bot walks through description, name, token, owner ID and emojis",
-                      "Press the inline Start bot button and watch it go live",
-                      "Use /projects, /credits and /unlink in chat",
-                    ].map((line) => (
-                      <li key={line} className="flex items-start gap-2.5">
-                        <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-mint-400" />
-                        <span>{line}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  <div className="rounded-2xl border border-white/[0.08] bg-[#04070c] p-3 font-sans text-[11.5px] shadow-card">
-                    <div className="mb-2.5 flex items-center gap-2 border-b border-white/[0.06] pb-2">
-                      <span className="grid h-6 w-6 place-items-center rounded-full bg-sky-500/20 text-sky-300"><Send size={11} /></span>
-                      <span className="font-semibold text-slate-200">Telebot_officialBot</span>
-                      <span className="ml-auto text-[10px] text-mint-300">bot</span>
-                    </div>
-                    <div className="space-y-1.5">
-                      <p className="ml-auto w-fit max-w-[85%] rounded-xl rounded-br-sm bg-mint-400/15 px-2.5 py-1.5 text-mint-100">/build</p>
-                      <p className="w-fit max-w-[92%] rounded-xl rounded-bl-sm bg-white/[0.05] px-2.5 py-1.5 text-slate-300">
-                        What should your bot do? Describe it in a sentence or two.
-                      </p>
-                      <p className="ml-auto w-fit max-w-[85%] rounded-xl rounded-br-sm bg-mint-400/15 px-2.5 py-1.5 text-mint-100">
-                        Study group helper with notes, polls and reminders
-                      </p>
-                      <p className="w-fit max-w-[92%] rounded-xl rounded-bl-sm bg-white/[0.05] px-2.5 py-1.5 text-slate-300">
-                        Bot created — StudyMate is ready. ✨
-                      </p>
-                      <div className="ml-auto flex w-fit gap-1.5 pt-1">
-                        <span className="rounded-lg border border-mint-400/30 bg-mint-400/10 px-2 py-1 text-[10px] font-semibold text-mint-300">▶ Start bot</span>
-                        <span className="rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1 text-[10px] text-slate-300">Open workspace</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-white/[0.06] pt-4">
-                  <a href={officialUrl || "https://t.me/Telebot_officialBot"} target="_blank" rel="noreferrer" className="btn-primary btn-sm">
-                    Open @Telebot_officialBot <ArrowRight size={14} />
-                  </a>
-                  <span className="text-[11px] text-slate-500">Free to link — generation uses your credits like the website.</span>
-                </div>
-              </div>
-            </SpotlightCard>
-
-            <SpotlightCard className="panel overflow-hidden p-0" spotlightColor="rgba(167, 139, 250, 0.16)">
-              <div className="relative z-10 flex h-full flex-col p-5 sm:p-6">
-                <div className="flex items-center gap-3">
-                  <span className="grid h-11 w-11 place-items-center rounded-2xl border border-violet-400/25 bg-violet-400/10 text-violet-300">
-                    <Smile size={20} />
-                  </span>
-                  <div>
-                    <h3 className="font-display text-lg font-semibold text-white">Emoji replies — on or off</h3>
-                    <p className="text-xs text-slate-500">A single switch at build time or in project settings</p>
-                  </div>
-                </div>
-                <div className="mt-5 grid grid-cols-1 gap-6 sm:grid-cols-[1fr_1fr] sm:items-start">
-                  <ul className="space-y-2.5 text-sm text-slate-400">
-                    {[
-                      "Toggle emoji replies when creating a bot or in Settings",
-                      "Enabled: built-in replies get matching prefixes like 🧮 📝 ⏰ 📊",
-                      "Disabled: clean plain-text replies with emojis stripped",
-                      "Custom command replies, broadcasts and AI answers stay exactly as written",
-                    ].map((line) => (
-                      <li key={line} className="flex items-start gap-2.5">
-                        <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-violet-300" />
-                        <span>{line}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  <div className="rounded-2xl border border-white/[0.08] bg-[#04070c] p-3 shadow-card">
-                    <div className="flex items-center justify-between border-b border-white/[0.06] pb-2.5">
-                      <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">config.js</span>
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-mint-400/25 bg-mint-400/10 px-2 py-0.5 text-[10px] font-semibold text-mint-300">
-                        <span className="h-1.5 w-1.5 rounded-full bg-mint-400" /> emojis: true
-                      </span>
-                    </div>
-                    <div className="mt-2.5 space-y-1.5">
-                      {EMOJI_SAMPLES.map((sample) => (
-                        <p key={sample.text} className="rounded-lg border border-white/[0.06] bg-white/[0.025] px-2.5 py-1.5 text-[11.5px] text-slate-300">
-                          <span className="mr-1.5">{sample.icon}</span>
-                          {sample.text}
-                        </p>
-                      ))}
-                      <p className="rounded-lg border border-white/[0.06] bg-white/[0.015] px-2.5 py-1.5 text-[11.5px] text-slate-500">
-                        emojis: false → same replies, no icons
-                      </p>
-                    </div>
-                  </div>
-                </div>
-                <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-white/[0.06] pt-4">
-                  <Link href={startHref} className="btn-primary btn-sm">
-                    Try it on your next bot <ArrowRight size={14} />
-                  </Link>
-                  <span className="text-[11px] text-slate-500">Existing bots can switch it in Settings → Emoji replies.</span>
-                </div>
-              </div>
-            </SpotlightCard>
-          </div>
-        </div>
-      </section>
-
-      {/* How it works */}
-      <section id="how" className="mx-auto w-full max-w-6xl px-4 py-14 sm:py-20 md:px-8">
-        <div className="max-w-2xl">
-          <span className="eyebrow">From idea to /start in minutes</span>
-          <h2 className="mt-4 font-display text-3xl font-bold tracking-tight text-white md:text-4xl">
-            <SplitText text="How it works" by="words" scroll />
-          </h2>
-        </div>
-        <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-4">
-          {STEPS.map((step, index) => (
-            <AnimatedContent key={step.title} delay={index * 0.08} distance={26}>
-              <div className="panel-soft group relative h-full overflow-hidden p-5 transition hover:border-mint-400/25">
-                <span className="absolute right-4 top-4 font-mono text-xs text-slate-600">0{index + 1}</span>
-                <div className="mb-4 grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-mint-400/20 to-sky-500/20 text-mint-300 transition group-hover:scale-110">
-                  <step.icon size={19} />
-                </div>
-                <h3 className="font-display text-base font-semibold text-white">{step.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-400">{step.body}</p>
-                {index < STEPS.length - 1 && (
-                  <span className="pointer-events-none absolute -right-2 top-1/2 hidden h-px w-4 bg-gradient-to-r from-mint-400/50 to-transparent md:block" />
-                )}
-              </div>
-            </AnimatedContent>
-          ))}
-        </div>
-      </section>
-
-      {/* Capabilities */}
-      <section id="capabilities" className="mx-auto w-full max-w-6xl px-4 pb-14 sm:pb-20 md:px-8">
-        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-2">
-          <div>
-            <span className="eyebrow">Capability catalog</span>
-            <h2 className="mt-4 font-display text-3xl font-bold tracking-tight text-white md:text-4xl">
-              Mix and match real features your users will actually use
-            </h2>
-            <p className="mt-4 text-base leading-relaxed text-slate-400">
-              The planner reads your description and wires up the right handlers in <span className="font-mono text-mint-300">commands.js</span>.
-              Every generated bot also gets <span className="font-mono text-slate-300">/start</span>, <span className="font-mono text-slate-300">/help</span> and{" "}
-              <span className="font-mono text-slate-300">/id</span> for free, plus custom commands and FAQ entries.
-            </p>
-            <div className="mt-6 flex flex-wrap gap-2">
-              {CAPABILITY_PREVIEW.map((capability) => (
-                <span key={capability} className="chip transition hover:border-mint-400/30 hover:text-mint-200">
-                  <Bot size={12} className="text-mint-300" /> {capability}
-                </span>
-              ))}
             </div>
           </div>
-          <AnimatedContent distance={26}>
-            <SpotlightCard className="panel p-5" spotlightColor="rgba(69, 230, 174, 0.14)">
-              <div className="relative z-10">
-                <div className="mb-4 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
-                  <Braces size={14} className="text-mint-300" /> Example prompt
-                </div>
-                <p className="rounded-xl border border-white/[0.06] bg-ink-950/60 p-4 text-sm leading-relaxed text-slate-300">
-                  “A friendly study-group assistant called StudyMate. It welcomes new members, saves private notes, runs
-                  polls for choosing topics, sets reminders before class and answers questions with AI. Add a /about command
-                  and a short FAQ.”
+        </section>
+
+        {/* 5 — Official Telegram bot */}
+        <section id="telegram" className="border-t border-white/[0.06] px-5 py-20 sm:py-24">
+          <div className="mx-auto max-w-6xl">
+            <div data-reveal className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[0.92fr_1.08fr]">
+              <div data-tour="telegram-head" className="min-w-0">
+                <p className="eyebrow">Official bot</p>
+                <h2 className="mt-3 font-display text-3xl font-bold leading-[1.06] tracking-[-0.03em] text-white sm:text-[40px]">
+                  Build from Telegram too.
+                </h2>
+                <p className="mt-4 max-w-lg text-base leading-relaxed text-slate-400">
+                  Link your TeleBot Creator account to @Telebot_officialBot with a single-use code from your dashboard. Then
+                  build bots and check on them without leaving the chat.
                 </p>
-                <div className="mt-4 grid grid-cols-1 gap-2 text-sm">
+                <dl className="mt-6 divide-y divide-white/[0.06] border-y border-white/[0.06]">
                   {[
-                    "Plans capabilities: notes, reminders, polls, faq, ai_chat, welcome, admin",
-                    "Adds custom command /about with a tailored reply",
-                    "Generates package.json, config.js, index.js, commands.js, README.md",
-                    "Syntax-checks everything, then installs and runs on Node.js",
-                  ].map((line) => (
-                    <div key={line} className="flex items-start gap-2.5 text-slate-400">
-                      <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-mint-400" />
-                      <span>{line}</span>
+                    ["/link CODE", "Connect your account with a 6-character code that lasts 10 minutes."],
+                    ["/build", "Describe the bot, pick a name, send the token and owner ID, choose emoji replies."],
+                    ["/projects", "List your bots with their current status."],
+                    ["/credits", "Check your credit balance and current prices."],
+                    ["/status", "See uptime, storage and runner health."],
+                    ["/unlink", "Disconnect the account at any time."],
+                  ].map(([command, note]) => (
+                    <div key={command} className="grid grid-cols-[104px_1fr] gap-3 py-2.5 sm:grid-cols-[120px_1fr]">
+                      <dt className="font-mono text-xs text-signal-200">{command}</dt>
+                      <dd className="text-sm leading-relaxed text-slate-400">{note}</dd>
                     </div>
                   ))}
+                </dl>
+                <a href={officialUrl} target="_blank" rel="noreferrer" className="btn-primary mt-6">
+                  <Send size={15} /> Open @Telebot_officialBot
+                </a>
+                <p className="mt-3 text-xs leading-relaxed text-slate-500">
+                  Bot tokens sent during /build are deleted from the chat once they are saved.
+                </p>
+              </div>
+
+              <div className="window min-w-0">
+                <div className="flex items-center gap-3 border-b border-white/[0.07] bg-ink-850 px-3.5 py-2.5 sm:px-4">
+                  <span className="flex shrink-0 gap-1.5" aria-hidden="true">
+                    <span className="h-2 w-2 rounded-[2px] bg-white/15" />
+                    <span className="h-2 w-2 rounded-[2px] bg-white/15" />
+                    <span className="h-2 w-2 rounded-[2px] bg-white/10" />
+                  </span>
+                  <span className="truncate font-mono text-[11px] text-slate-500 sm:text-[11.5px]">
+                    telegram — @Telebot_officialBot
+                  </span>
+                  <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 font-mono text-[11px] text-signal-300">
+                    <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-signal-400" /> live
+                  </span>
+                </div>
+                <div className="bg-[#0a0b0d]">
+                  <ChatView messages={OFFICIAL_CHAT} />
+                  <div className="flex items-center gap-2 border-t border-white/[0.07] bg-ink-900/70 px-3.5 py-2.5">
+                    <span className="flex-1 truncate rounded-lg border border-white/[0.08] bg-ink-950 px-3 py-1.5 text-xs text-slate-500">
+                      Message @Telebot_officialBot
+                    </span>
+                    <span
+                      className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-signal-400/15 text-signal-300"
+                      aria-hidden="true"
+                    >
+                      <Send size={13} />
+                    </span>
+                  </div>
                 </div>
               </div>
-            </SpotlightCard>
-          </AnimatedContent>
-        </div>
-      </section>
+            </div>
+          </div>
+        </section>
 
-      {/* Credits */}
-      <section className="mx-auto w-full max-w-6xl px-4 pb-14 sm:pb-20 md:px-8">
-        <div className="gradient-border relative overflow-hidden rounded-3xl p-5 sm:p-7 md:p-10">
-          <Aurora className="opacity-70" opacity={0.8} />
-          <div className="pointer-events-none absolute inset-0 bg-grid-fade opacity-40" />
-          <div className="relative grid grid-cols-1 gap-8 md:grid-cols-[1.2fr_0.8fr] md:items-center">
-            <div>
-              <span className="eyebrow">
-                <Zap size={13} /> Simple credits
-              </span>
-              <h2 className="mt-4 font-display text-2xl font-bold tracking-tight text-white md:text-3xl">
-                Start with {settings?.signupCredits ?? 100} credits. Pay only for what you use.
+        {/* 6 — Emoji replies toggle */}
+        <section id="replies" className="border-t border-white/[0.06] px-5 py-20 sm:py-24">
+          <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-10 lg:grid-cols-[0.9fr_1.1fr]">
+            <div className="min-w-0">
+              <p className="eyebrow">Replies</p>
+              <h2 className="mt-3 font-display text-3xl font-bold leading-[1.06] tracking-[-0.03em] text-white sm:text-[40px]">
+                Emoji replies, on or off.
               </h2>
-              <p className="mt-3 max-w-xl text-sm leading-relaxed text-slate-400">
-                Generating a bot, asking the assistant and debugging each cost a small number of credits. Admins can tune
-                pricing, grant credits, mark premium accounts and switch maintenance mode from the admin dashboard.
+              <p className="mt-4 max-w-lg text-base leading-relaxed text-slate-400">
+                Built-in replies can carry matching emojis — calculator, notes, reminders, polls, welcome messages and admin
+                headers. Switch them off and those replies stay plain text.
               </p>
-              <div className="mt-6 flex flex-wrap items-center gap-3">
-                <Magnet padding={60} strength={0.2}>
-                  <StarBorder to={startHref} className="star-border--light" color="#a7f7e0">
-                    Start building <ArrowRight size={16} />
-                  </StarBorder>
-                </Magnet>
-                <Link href="/login" className="btn-ghost px-5 py-3">
-                  I already have an account
-                </Link>
-              </div>
+              <p className="mt-3 max-w-lg text-sm leading-relaxed text-slate-400">
+                Choose it when you generate a bot, flip it later in Settings, or answer the question during /build in
+                Telegram. Custom command replies, broadcasts and AI answers are never changed.
+              </p>
             </div>
-            <div className="grid grid-cols-1 gap-2 text-sm">
-              {[
-                { label: "Generate a bot", value: settings?.generationCost ?? 10 },
-                { label: "AI assistant reply", value: settings?.chatCost ?? 1 },
-                { label: "Debug reply", value: settings?.debugCost ?? 2 },
-              ].map((row) => (
-                <div key={row.label} className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-ink-950/60 px-4 py-3 backdrop-blur">
-                  <span className="text-slate-400">{row.label}</span>
-                  <span className="font-mono text-sm font-semibold text-mint-300">{row.value} credits</span>
-                </div>
-              ))}
-              <div className="mt-1 flex items-center justify-between rounded-xl border border-mint-400/20 bg-mint-400/[0.06] px-4 py-3">
-                <span className="inline-flex items-center gap-1.5 text-slate-300">
-                  <Sparkles size={13} className="text-mint-300" /> Signup bonus
-                </span>
-                <span className="font-mono text-sm font-semibold text-mint-200">{settings?.signupCredits ?? 100} free</span>
-              </div>
-            </div>
-          </div>
-          <div className="relative mt-8 flex flex-wrap items-center gap-3">
-            <Link href="/privacy" className="ml-auto inline-flex items-center gap-1.5 text-xs text-slate-500 transition hover:text-mint-300">
-              <ShieldCheck size={13} /> Privacy policy
-            </Link>
-          </div>
-        </div>
-      </section>
 
-      <footer className="relative border-t border-white/[0.06]">
-        <div className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-t from-mint-400/[0.05] to-transparent" />
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-8 text-sm text-slate-500 md:flex-row md:items-center md:justify-between md:px-8">
-          <div className="flex items-center gap-3">
-            <Logo />
+            <div data-tour="emoji-demo" className="min-w-0 space-y-3">
+              <div className="panel-soft flex items-center justify-between gap-4 px-4 py-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-white">Emoji replies</p>
+                  <p className="text-xs leading-relaxed text-slate-400">
+                    {emojis ? "On — built-in replies carry matching emojis." : "Off — built-in replies stay plain text."}
+                  </p>
+                </div>
+                <ToggleSwitch checked={emojis} onChange={setEmojis} label="Emoji replies" />
+              </div>
+              <WorkbenchWindow state="chat" emojis={emojis} />
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
-            <Link href="/privacy" className="transition hover:text-slate-200">Privacy</Link>
-            <a href={officialUrl || "https://t.me/Telebot_officialBot"} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 transition hover:text-mint-300">
-              <Send size={12} /> @Telebot_officialBot
-            </a>
-            <span className="inline-flex items-center gap-1.5">
-              <Code2 size={12} /> TeleBot Creator
-            </span>
+        </section>
+
+        {/* 7 — Credits ledger */}
+        <section id="credits" className="border-t border-white/[0.06] px-5 py-20 sm:py-24">
+          <div className="mx-auto grid max-w-6xl grid-cols-1 items-start gap-10 lg:grid-cols-[0.85fr_1.15fr]">
+            <div data-tour="credits-head" className="min-w-0">
+              <p className="eyebrow">Credits</p>
+              <h2 className="mt-3 font-display text-3xl font-bold leading-[1.06] tracking-[-0.03em] text-white sm:text-[40px]">
+                Credits, plainly.
+              </h2>
+              <p className="mt-4 max-w-md text-base leading-relaxed text-slate-400">
+                New accounts start with {signupCredits} free credits. Every action shows its price before you press it, and
+                failed generations are refunded automatically.
+              </p>
+              <p className="mt-4 flex items-start gap-2 text-sm leading-relaxed text-slate-400">
+                <ShieldCheck size={16} className="mt-0.5 shrink-0 text-signal-300" aria-hidden="true" />
+                Admin accounts never spend credits. Rates on this page come from the live platform settings.
+              </p>
+            </div>
+
+            <div className="panel p-5 sm:p-6">
+              <dl className="divide-y divide-white/[0.07]">
+                {[
+                  { label: "New account", note: "One-time signup grant", amount: `+${signupCredits} credits`, tone: "text-signal-300" },
+                  { label: "Generate a bot", note: "Also charged when regenerating files", amount: `${generationCost} credits`, tone: "text-white" },
+                  { label: "AI assistant reply", note: "General assistant or project chat, per message", amount: `${chatCost} ${chatCost === 1 ? "credit" : "credits"}`, tone: "text-white" },
+                  { label: "Debug reply", note: "Reads your files and recent runner logs", amount: `${debugCost} credits`, tone: "text-white" },
+                  { label: "Failed generation", note: "Refunded automatically", amount: "0 credits", tone: "text-white" },
+                ].map((row) => (
+                  <div key={row.label} className="flex items-baseline justify-between gap-4 py-3.5 first:pt-0 last:pb-0">
+                    <dt className="min-w-0">
+                      <p className="text-sm font-medium text-slate-100">{row.label}</p>
+                      <p className="mt-0.5 text-xs leading-relaxed text-slate-500">{row.note}</p>
+                    </dt>
+                    <dd className={`shrink-0 font-mono text-sm font-medium ${row.tone}`}>{row.amount}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="mt-4 border-t border-white/[0.07] pt-4 text-xs leading-relaxed text-slate-500">
+                Example: a new account can generate {Math.floor(signupCredits / Math.max(1, generationCost))} bots before
+                spending anything on chat.
+              </p>
+            </div>
           </div>
-        </div>
-        <div className="mx-auto w-full max-w-6xl px-4 pb-8 md:px-8">
-          <OfficialBotLine url={officialUrl} />
+        </section>
+
+        {/* 8 — Closing CTA on the brand field */}
+        <section className="border-t border-white/[0.08] bg-[#24130b] px-5 py-20 sm:py-24">
+          <div className="mx-auto grid max-w-6xl grid-cols-1 items-end gap-8 lg:grid-cols-[1fr_auto]">
+            <div className="min-w-0">
+              <p className="eyebrow">Start building</p>
+              <h2 className="mt-3 max-w-2xl font-display text-3xl font-extrabold leading-[1.04] tracking-[-0.03em] text-white sm:text-5xl">
+                Describe a bot. Watch it come alive.
+              </h2>
+              <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-200">
+                {user
+                  ? "Open your dashboard and start your next build — your files, runner and assistant are where you left them."
+                  : `Create an account with ${signupCredits} free credits, or scroll back up and build your first bot.`}
+              </p>
+              <OfficialBotLine url={officialUrl} className="mt-4 !text-slate-400" />
+            </div>
+            <div data-tour="cta-actions" className="flex flex-wrap items-center gap-3">
+              <Link href={startHref} className="btn-primary px-5 py-3 text-[15px]">
+                {user ? "Open dashboard" : "Build your first bot"} <ArrowRight size={16} />
+              </Link>
+              <button
+                type="button"
+                onClick={() => startTour("landing")}
+                className="btn-ghost px-5 py-3 text-[15px]"
+              >
+                <Play size={15} /> {tourLabel}
+              </button>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer className="border-t border-white/[0.06] bg-ink-950 px-5 py-10">
+        <div className="mx-auto max-w-6xl">
+          <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <Logo />
+              <p className="mt-2 max-w-sm text-sm text-slate-400">
+                Natural-language Telegram bots with a real Node.js runner, editable files and an AI assistant.
+              </p>
+            </div>
+            <nav className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-slate-400" aria-label="Footer">
+              <a href="#workbench" className="transition-colors hover:text-white">
+                How it works
+              </a>
+              <a href="#workspace" className="transition-colors hover:text-white">
+                Workspace
+              </a>
+              <a href="#credits" className="transition-colors hover:text-white">
+                Credits
+              </a>
+              <Link href="/privacy" className="inline-flex items-center gap-1.5 transition-colors hover:text-white">
+                <Link2 size={13} aria-hidden="true" /> Privacy policy
+              </Link>
+              {user ? (
+                <Link href="/app" className="font-medium text-signal-300 transition-colors hover:text-signal-200">
+                  Dashboard
+                </Link>
+              ) : (
+                <Link href="/login" className="font-medium text-signal-300 transition-colors hover:text-signal-200">
+                  Sign in
+                </Link>
+              )}
+            </nav>
+          </div>
+          <div className="mt-8 border-t border-white/[0.06] pt-6 text-xs text-slate-500">
+            © 2026 TeleBot Creator. Built for people who would rather describe the bot than wire the boilerplate.
+          </div>
         </div>
       </footer>
     </div>

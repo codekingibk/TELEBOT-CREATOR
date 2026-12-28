@@ -483,8 +483,12 @@ export function createApiRouter(): Router {
         throw new HttpError(409, "The server is at its running-bot limit right now. Please try again in a moment.");
       }
       if (project.status === "error") project.lastError = null;
-      void startProject(project).catch((error) => console.error("[runner] start failed:", error.message));
+      // Respond before launching: startProject validates files synchronously and the
+      // client should get its "starting" acknowledgement right away.
       res.json({ ok: true, status: "starting", project: projectDetail(project) });
+      setImmediate(() => {
+        void startProject(project).catch((error) => console.error("[runner] start failed:", error.message));
+      });
     })
   );
 
@@ -509,8 +513,10 @@ export function createApiRouter(): Router {
         throw new HttpError(409, `You can run at most ${MAX_RUNNING_PER_USER} bots at the same time. Stop another bot first.`);
       }
       await stopProject(project);
-      void startProject(project).catch((error) => console.error("[runner] restart failed:", error.message));
       res.json({ ok: true, status: "starting", project: projectDetail(project) });
+      setImmediate(() => {
+        void startProject(project).catch((error) => console.error("[runner] restart failed:", error.message));
+      });
     })
   );
 

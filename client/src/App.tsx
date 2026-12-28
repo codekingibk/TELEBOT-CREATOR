@@ -6,6 +6,8 @@ import { Shell } from "./components/Shell";
 import { Spinner } from "./components/ui";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ToastProvider } from "./context/ToastContext";
+import { TourProvider } from "./context/TourContext";
+import { Nib } from "./mascot/Nib";
 import { AdminPage } from "./pages/Admin";
 import { AssistantPage } from "./pages/Assistant";
 import { DashboardPage } from "./pages/Dashboard";
@@ -20,7 +22,7 @@ import { RegisterPage } from "./pages/Register";
 
 function FullPageLoader() {
   return (
-    <div className="flex min-h-screen items-center justify-center text-mint-300">
+    <div className="flex min-h-screen items-center justify-center text-signal-300">
       <Spinner size={28} />
     </div>
   );
@@ -38,6 +40,7 @@ export default function App() {
   return (
     <AuthProvider>
       <ToastProvider>
+        <TourProvider>
         <Switch>
           <Route path="/" component={LandingPage} />
           <Route path="/login" component={LoginPage} />
@@ -76,6 +79,8 @@ export default function App() {
           </Route>
           <Route component={NotFoundPage} />
         </Switch>
+        <Nib />
+        </TourProvider>
         {import.meta.env.PROD && (
           <>
             <Analytics />

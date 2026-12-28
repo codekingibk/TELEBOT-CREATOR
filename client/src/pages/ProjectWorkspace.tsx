@@ -21,6 +21,7 @@ import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { api, errorMessage, type ProjectDetail } from "../lib/api";
 import { connectProjectSocket, type SocketEvent } from "../lib/socket";
+import { nibReact } from "../mascot/bus";
 
 type Tab = "files" | "terminal" | "ai" | "settings";
 
@@ -115,11 +116,21 @@ export function ProjectWorkspacePage() {
   const runAction = async (action: "install" | "start" | "stop" | "restart") => {
     if (!project || actionPending) return;
     setActionPending(action);
+    if (action === "install") {
+      nibReact("thinking", "Installing packages… the first run takes a little while.", 9000);
+    } else if (action === "start") {
+      nibReact("thinking", `Warming up ${project.name}…`, 6000);
+    } else if (action === "restart") {
+      nibReact("thinking", `Giving ${project.name} a quick reboot…`, 6000);
+    } else {
+      nibReact("curious", `Stopped ${project.name}. It can come back whenever you're ready.`, 5200);
+    }
     try {
       if (action === "install") {
         const data = await api<{ project: ProjectDetail }>(`/projects/${project.id}/install`, { method: "POST" });
         setProject((current) => (current ? { ...current, ...data.project } : data.project));
         push("Dependencies installed.", "success");
+        nibReact("happy", "Dependencies ready. Hit Start bot!", 5200);
         void refresh();
       } else {
         await api(`/projects/${project.id}/${action}`, { method: "POST" });
@@ -127,12 +138,15 @@ export function ProjectWorkspacePage() {
           action === "stop" ? "Bot stopped." : action === "restart" ? "Restarting the bot…" : "Starting the bot — live logs stream below.",
           "info"
         );
+        if (action === "start") nibReact("excited", undefined, 3600);
+        if (action === "restart") nibReact("happy", undefined, 2800);
         await refreshProject();
         window.setTimeout(() => void refreshProject(), 2000);
         window.setTimeout(() => void refreshProject(), 6000);
       }
     } catch (err) {
       push(errorMessage(err), "error");
+      nibReact("sad", action === "install" ? "Install hit a snag. The details are in the notice." : `${action === "stop" ? "Stop" : action === "restart" ? "Restart" : "Start"} didn't go through. The details are in the notice.`, 4600);
     } finally {
       setActionPending(null);
     }
@@ -166,20 +180,18 @@ export function ProjectWorkspacePage() {
     <div>
       <BackLink href="/app/projects" label="All projects" />
 
-      <div className="panel relative mt-3 overflow-hidden p-4 sm:p-5">
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-mint-400/60 to-transparent" />
-        <div className="pointer-events-none absolute -right-16 -top-20 h-48 w-48 rounded-full bg-sky-500/10 blur-3xl" />
-        <div className="relative flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+      <div className="panel mt-3 p-4 sm:p-5">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="flex min-w-0 items-start gap-3 sm:gap-3.5">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-mint-400/25 bg-gradient-to-br from-mint-400/25 to-sky-500/25 font-display text-lg font-bold text-mint-200 shadow-glow sm:h-12 sm:w-12">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-signal-400/25 bg-signal-400/[0.08] font-display text-lg font-bold text-signal-200 sm:h-12 sm:w-12">
               {project.name.slice(0, 1).toUpperCase()}
             </span>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-                <h1 className="min-w-0 break-words font-display text-xl font-bold tracking-tight text-white md:text-2xl">{project.name}</h1>
+                <h1 className="min-w-0 break-words font-display text-xl font-bold tracking-[-0.02em] text-white md:text-2xl">{project.name}</h1>
                 <StatusBadge status={status} />
                 <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-500">
-                  <span className={`h-1.5 w-1.5 rounded-full ${connected ? "bg-mint-400" : "bg-amber-300 animate-pulse"}`} />
+                  <span className={`h-1.5 w-1.5 rounded-full ${connected ? "bg-signal-400" : "bg-amber-300 animate-pulse"}`} />
                   {connected ? "live" : "reconnecting"}
                 </span>
               </div>
@@ -191,17 +203,17 @@ export function ProjectWorkspacePage() {
                   href={`https://t.me/${project.username}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-sky-400 transition hover:text-sky-300"
+                  className="inline-flex items-center gap-1 text-signal-300 transition-colors hover:text-signal-200"
                 >
                   @{project.username} <ExternalLink size={11} />
                 </a>
                 <span>Token ••••{project.tokenHint}</span>
                 <span>Owner {project.ownerId}</span>
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium ${
                     emojiOn
-                      ? "border-violet-400/25 bg-violet-400/10 text-violet-300"
-                      : "border-white/10 bg-white/[0.04] text-slate-400"
+                      ? "border-white/[0.12] bg-white/[0.04] text-slate-300"
+                      : "border-white/[0.08] bg-white/[0.02] text-slate-500"
                   }`}
                 >
                   {emojiOn ? "😊 Emoji replies on" : "Emoji replies off"}
@@ -251,7 +263,7 @@ export function ProjectWorkspacePage() {
         </div>
       )}
 
-      <div className="mt-5 grid grid-cols-4 gap-1 rounded-xl border border-white/[0.07] bg-ink-900/60 p-1 backdrop-blur sm:flex sm:gap-1 sm:overflow-x-auto">
+      <div className="mt-5 grid grid-cols-4 gap-1 rounded-xl border border-white/[0.07] bg-ink-900 p-1 sm:flex sm:gap-1 sm:overflow-x-auto">
         {TABS.map((item) => {
           const Icon = item.icon;
           const active = tab === item.id;
@@ -260,16 +272,20 @@ export function ProjectWorkspacePage() {
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={`inline-flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-center text-[10.5px] font-medium leading-tight transition sm:shrink-0 sm:flex-row sm:gap-2 sm:px-3.5 sm:py-2 sm:text-sm ${
+              className={`inline-flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-center text-[10.5px] font-medium leading-tight transition-colors sm:shrink-0 sm:flex-row sm:gap-2 sm:px-3.5 sm:py-2 sm:text-sm ${
                 active
-                  ? "bg-gradient-to-r from-mint-400/15 to-sky-400/10 text-mint-200 shadow-[inset_0_0_0_1px_rgba(69,230,174,0.22)]"
+                  ? "bg-white/[0.07] text-white shadow-[inset_0_0_0_1px_rgba(244,241,234,0.12)]"
                   : "text-slate-400 hover:bg-white/[0.04] hover:text-slate-200"
               }`}
             >
               <Icon size={15} className="shrink-0" />
               <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                 {item.label}
-                {item.id === "files" && <span className="rounded-full bg-white/[0.06] px-1.5 py-0.5 text-[10px] text-slate-400">{project.fileCount}</span>}
+                {item.id === "files" && (
+                  <span aria-hidden="true" className="rounded-md bg-white/[0.07] px-1.5 py-0.5 text-[10px] text-slate-400">
+                    {project.fileCount}
+                  </span>
+                )}
               </span>
             </button>
           );
@@ -311,11 +327,11 @@ export function ProjectWorkspacePage() {
         )}
       </div>
 
-      <div className="mt-6 flex flex-col gap-2 text-[11px] text-slate-600 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+      <div className="mt-6 flex flex-col gap-2 text-[11px] text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <span className="leading-relaxed">
           Files, logs and status stay in sync over WebSocket. Running bots auto-resume after a server restart.
         </span>
-        <Link href="/app/projects" className="shrink-0 text-slate-500 hover:text-mint-300">All projects</Link>
+        <Link href="/app/projects" className="shrink-0 text-slate-400 transition-colors hover:text-signal-300">All projects</Link>
       </div>
     </div>
   );

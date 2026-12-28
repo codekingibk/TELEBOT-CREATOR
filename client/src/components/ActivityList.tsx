@@ -25,7 +25,7 @@ const STYLES: Record<string, { icon: LucideIcon; className: string }> = {
   stop: { icon: Square, className: "text-slate-400 border-white/10 bg-white/[0.04]" },
   error: { icon: AlertTriangle, className: "text-rose-300 border-rose-500/20 bg-rose-500/[0.08]" },
   file: { icon: FileCode2, className: "text-sky-400 border-sky-400/20 bg-sky-400/[0.08]" },
-  ai: { icon: MessageSquareText, className: "text-violet-300 border-violet-400/20 bg-violet-400/[0.08]" },
+  ai: { icon: MessageSquareText, className: "text-sky-400 border-sky-400/20 bg-sky-400/[0.08]" },
   debug: { icon: Wrench, className: "text-amber-300 border-amber-400/20 bg-amber-400/[0.08]" },
   credits: { icon: Zap, className: "text-amber-300 border-amber-400/20 bg-amber-400/[0.08]" },
   admin: { icon: ShieldCheck, className: "text-rose-300 border-rose-500/20 bg-rose-500/[0.08]" },

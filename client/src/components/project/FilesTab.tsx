@@ -5,6 +5,7 @@ import { formatBytes } from "../../lib/format";
 import type { SocketEvent } from "../../lib/socket";
 import { useToast } from "../../context/ToastContext";
 import { gsap, reducedMotion } from "../../lib/gsap";
+import { nibReact } from "../../mascot/bus";
 import { ConfirmModal, ErrorAlert, Modal, Spinner } from "../ui";
 
 interface FilesTabProps {
@@ -137,8 +138,10 @@ export function FilesTab({ project, subscribe, onFilesChanged }: FilesTabProps) 
           : `Saved ${activePath}.`,
         "success"
       );
+      nibReact("happy", undefined, 2400);
     } catch (err) {
       setError(errorMessage(err));
+      nibReact("sad", undefined, 2400);
     } finally {
       setSaving(false);
     }
@@ -158,8 +161,10 @@ export function FilesTab({ project, subscribe, onFilesChanged }: FilesTabProps) 
       setNewPath("");
       await loadFile(data.file.path);
       push(`Created ${data.file.path}.`, "success");
+      nibReact("happy", undefined, 2400);
     } catch (err) {
       push(errorMessage(err), "error");
+      nibReact("curious", undefined, 2400);
     } finally {
       setModalBusy(false);
     }
@@ -178,8 +183,10 @@ export function FilesTab({ project, subscribe, onFilesChanged }: FilesTabProps) 
       setRenameOpen(false);
       await loadFile(data.to);
       push(`Renamed ${data.from} to ${data.to}.`, "success");
+      nibReact("curious", undefined, 2200);
     } catch (err) {
       push(errorMessage(err), "error");
+      nibReact("sad", undefined, 2400);
     } finally {
       setModalBusy(false);
     }
@@ -200,8 +207,10 @@ export function FilesTab({ project, subscribe, onFilesChanged }: FilesTabProps) 
       if (next) await loadFile(next.path);
       else setActivePath(null);
       push(`Deleted ${target}.`, "success");
+      nibReact("curious", undefined, 2200);
     } catch (err) {
       push(errorMessage(err), "error");
+      nibReact("sad", undefined, 2400);
     } finally {
       setModalBusy(false);
     }
@@ -212,7 +221,7 @@ export function FilesTab({ project, subscribe, onFilesChanged }: FilesTabProps) 
       {/* File list */}
       <div className="panel overflow-hidden">
         <div className="flex items-center justify-between border-b border-white/[0.06] px-3.5 py-3">
-          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">Files</span>
+          <span className="text-xs font-medium text-slate-400">Files</span>
           <div className="flex items-center gap-1">
             <button
               type="button"
@@ -254,7 +263,7 @@ export function FilesTab({ project, subscribe, onFilesChanged }: FilesTabProps) 
                 >
                   <Icon size={13} className={active ? "text-mint-300" : "text-slate-500"} />
                   <span className="min-w-0 flex-1 truncate">{file.path}</span>
-                  {file.protected && <Lock size={11} className="shrink-0 text-slate-600" />}
+                  {file.protected && <Lock size={11} className="shrink-0 text-slate-500" />}
                 </button>
               </li>
             );
@@ -267,7 +276,6 @@ export function FilesTab({ project, subscribe, onFilesChanged }: FilesTabProps) 
 
       {/* Editor */}
       <div className="panel overflow-hidden">
-        <div className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-mint-400/60 to-transparent" />
         <div className="flex flex-wrap items-center gap-2 border-b border-white/[0.06] bg-ink-950/40 px-3.5 py-2.5">
           {activePath ? (
             <>
@@ -372,7 +380,13 @@ export function FilesTab({ project, subscribe, onFilesChanged }: FilesTabProps) 
         <div className="mt-5 flex justify-end gap-2">
           <button type="button" className="btn-ghost btn-sm" onClick={() => setNewOpen(false)} disabled={modalBusy}>Cancel</button>
           <button type="button" className="btn-primary btn-sm" onClick={() => void createFile()} disabled={modalBusy || !newPath.trim()}>
-            {modalBusy && <Spinner size={13} />} Create file
+            {modalBusy ? (
+              <>
+                <Spinner size={13} /> Create file
+              </>
+            ) : (
+              "Create file"
+            )}
           </button>
         </div>
       </Modal>
@@ -391,7 +405,13 @@ export function FilesTab({ project, subscribe, onFilesChanged }: FilesTabProps) 
         <div className="mt-5 flex justify-end gap-2">
           <button type="button" className="btn-ghost btn-sm" onClick={() => setRenameOpen(false)} disabled={modalBusy}>Cancel</button>
           <button type="button" className="btn-primary btn-sm" onClick={() => void renameFile()} disabled={modalBusy || !renameValue.trim() || renameValue === activePath}>
-            {modalBusy && <Spinner size={13} />} Rename
+            {modalBusy ? (
+              <>
+                <Spinner size={13} /> Rename
+              </>
+            ) : (
+              "Rename"
+            )}
           </button>
         </div>
       </Modal>

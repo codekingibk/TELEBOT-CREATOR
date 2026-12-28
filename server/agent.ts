@@ -383,7 +383,7 @@ export function checkSyntax(relPath: string, content: string): { ok: boolean; er
   try {
     const result = spawnSync(process.execPath, ["--check", file], {
       encoding: "utf8",
-      timeout: 8000,
+      timeout: 20000,
       windowsHide: true,
     });
     if (result.status === 0) return { ok: true };

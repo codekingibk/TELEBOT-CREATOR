@@ -126,40 +126,39 @@ export function TelegramLinkCard({ compact = false }: { compact?: boolean }) {
 
   if (linked) {
     return (
-      <div className={`panel relative overflow-hidden ${compact ? "p-4" : "p-5"}`}>
-        <div className="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full bg-mint-400/10 blur-3xl" />
-        <div className="relative flex items-start gap-3">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-mint-400/25 bg-mint-400/10 text-mint-300 shadow-[0_0_26px_-10px_rgba(69,230,174,0.6)]">
+      <div className={`panel ${compact ? "p-4" : "p-5"}`}>
+        <div className="flex items-start gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] border border-signal-400/25 bg-signal-400/[0.08] text-signal-300">
             <Send size={17} />
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="font-display text-base font-semibold text-white">Telegram linked</h2>
-              <span className="inline-flex items-center gap-1 rounded-full border border-mint-400/25 bg-mint-400/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-mint-300">
-                <Check size={10} /> @{botUsername}
+              <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.12] bg-white/[0.04] px-2 py-0.5 text-[11px] font-medium text-slate-300">
+                <Check size={11} className="text-signal-300" /> @{botUsername}
               </span>
             </div>
             <p className="mt-1 text-sm leading-relaxed text-slate-400">
-              Linked Telegram ID <span className="font-mono text-[12.5px] text-mint-200">{user?.telegramId}</span>. Build bots
+              Linked Telegram ID <span className="font-mono text-[12.5px] text-signal-200">{user?.telegramId}</span>. Build bots
               straight from chat — they show up here instantly.
             </p>
           </div>
         </div>
-        <div className="relative mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
           {[
             { cmd: "/build", note: "Create a bot step by step" },
             { cmd: "/projects", note: "List your bots and status" },
             { cmd: "/credits", note: "Check your credit balance" },
             { cmd: "/unlink", note: "Disconnect this account" },
           ].map((row) => (
-            <div key={row.cmd} className="flex items-center gap-2.5 rounded-xl border border-white/[0.06] bg-white/[0.025] px-3 py-2">
-              <Terminal size={13} className="shrink-0 text-mint-300" />
-              <span className="font-mono text-[12px] font-semibold text-mint-200">{row.cmd}</span>
+            <div key={row.cmd} className="flex items-center gap-2.5 rounded-[10px] border border-white/[0.07] bg-white/[0.025] px-3 py-2">
+              <Terminal size={13} className="shrink-0 text-signal-300" />
+              <span className="font-mono text-[12px] font-semibold text-signal-200">{row.cmd}</span>
               <span className="ml-auto hidden truncate text-[11px] text-slate-500 sm:block">{row.note}</span>
             </div>
           ))}
         </div>
-        <div className="relative mt-4 flex flex-wrap items-center gap-2">
+        <div className="mt-4 flex flex-wrap items-center gap-2">
           <a href={botUrl} target="_blank" rel="noreferrer" className="btn-ghost btn-sm">
             <ExternalLink size={13} /> Open @{botUsername}
           </a>
@@ -172,18 +171,17 @@ export function TelegramLinkCard({ compact = false }: { compact?: boolean }) {
   }
 
   return (
-    <div className={`panel relative overflow-hidden ${compact ? "p-4" : "p-5"}`}>
-      <div className="pointer-events-none absolute -right-12 -top-14 h-40 w-40 rounded-full bg-sky-500/10 blur-3xl" />
-      <div className="relative flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-sky-400/25 bg-sky-400/10 text-sky-400">
+    <div className={`panel ${compact ? "p-4" : "p-5"}`}>
+      <div className="flex items-start gap-3">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] border border-white/[0.12] bg-white/[0.03] text-slate-300">
           <Link2 size={17} />
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="font-display text-base font-semibold text-white">Build from Telegram too</h2>
           <p className="mt-1 text-sm leading-relaxed text-slate-400">
-            Link your account with a one-time code, then send <span className="font-mono text-[12.5px] text-mint-200">/build</span>{" "}
+            Link your account with a one-time code, then send <span className="font-mono text-[12.5px] text-signal-200">/build</span>{" "}
             to{" "}
-            <a href={botUrl} target="_blank" rel="noreferrer" className="font-medium text-mint-300 hover:text-mint-200">
+            <a href={botUrl} target="_blank" rel="noreferrer" className="font-medium text-signal-300 hover:text-signal-200">
               @{botUsername}
             </a>{" "}
             to generate bots from chat.
@@ -192,11 +190,11 @@ export function TelegramLinkCard({ compact = false }: { compact?: boolean }) {
       </div>
 
       {error && (
-        <p className="relative mt-3 rounded-xl border border-rose-500/25 bg-rose-500/[0.07] px-3 py-2 text-xs text-rose-200">{error}</p>
+        <p className="mt-3 rounded-xl border border-rose-500/25 bg-rose-500/[0.07] px-3 py-2 text-xs text-rose-200">{error}</p>
       )}
 
       {!link ? (
-        <div className="relative mt-4">
+        <div className="mt-4">
           <button type="button" className="btn-primary btn-sm w-full py-2.5" onClick={() => void requestCode()} disabled={requesting}>
             {requesting ? <Spinner size={14} /> : <Link2 size={14} />}
             {requesting ? "Creating link code…" : "Link Telegram"}
@@ -209,9 +207,9 @@ export function TelegramLinkCard({ compact = false }: { compact?: boolean }) {
           )}
         </div>
       ) : (
-        <div className="relative mt-4 rounded-xl border border-mint-400/20 bg-ink-950/60 p-3.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">Your link code</span>
+        <div className="mt-4 rounded-xl border border-signal-400/20 bg-ink-950/60 p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-medium text-slate-400">Your link code</span>
             <span
               className={`inline-flex items-center gap-1.5 font-mono text-[11px] ${
                 secondsLeft > 0 ? "text-amber-300" : "text-rose-300"
@@ -223,7 +221,7 @@ export function TelegramLinkCard({ compact = false }: { compact?: boolean }) {
           </div>
 
           <div className="mt-2.5 flex items-center gap-2">
-            <div className="flex-1 rounded-lg border border-mint-400/25 bg-mint-400/[0.06] px-3 py-2.5 text-center font-mono text-2xl font-bold tracking-[0.35em] text-mint-200">
+            <div className="flex-1 rounded-lg border border-signal-400/25 bg-signal-400/[0.06] px-3 py-2.5 text-center font-mono text-2xl font-bold tracking-[0.35em] text-signal-200">
               {link.code}
             </div>
             <button
@@ -233,7 +231,7 @@ export function TelegramLinkCard({ compact = false }: { compact?: boolean }) {
               disabled={secondsLeft <= 0}
               title="Copy code"
             >
-              {copied ? <Check size={14} className="text-mint-300" /> : <Copy size={14} />}
+              {copied ? <Check size={14} className="text-signal-300" /> : <Copy size={14} />}
               {copied ? "Copied" : "Copy"}
             </button>
           </div>
@@ -242,20 +240,20 @@ export function TelegramLinkCard({ compact = false }: { compact?: boolean }) {
             <>
               <ol className="mt-3 space-y-1.5 text-xs leading-relaxed text-slate-400">
                 <li>
-                  <span className="mr-1.5 inline-grid h-4 w-4 place-items-center rounded-full bg-white/[0.07] text-[10px] font-semibold text-slate-300">1</span>
+                  <span className="mr-1.5 inline-grid h-5 w-5 place-items-center rounded-md bg-white/[0.07] text-[10px] font-semibold text-slate-300">1</span>
                   Open{" "}
-                  <a href={link.deepLink} target="_blank" rel="noreferrer" className="mx-1 inline-flex items-center gap-1 font-medium text-mint-300 hover:text-mint-200">
+                  <a href={link.deepLink} target="_blank" rel="noreferrer" className="mx-1 inline-flex items-center gap-1 font-medium text-signal-300 hover:text-signal-200">
                     @{link.botUsername} <ExternalLink size={10} />
                   </a>{" "}
                   — it pre-fills the code.
                 </li>
                 <li>
-                  <span className="mr-1.5 inline-grid h-4 w-4 place-items-center rounded-full bg-white/[0.07] text-[10px] font-semibold text-slate-300">2</span>
+                  <span className="mr-1.5 inline-grid h-5 w-5 place-items-center rounded-md bg-white/[0.07] text-[10px] font-semibold text-slate-300">2</span>
                   Or send{" "}
                   <button
                     type="button"
                     onClick={() => void copyCode()}
-                    className="mx-1 inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-mono text-[11px] text-mint-200 hover:border-mint-400/30"
+                    className="mx-1 inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-mono text-[11px] text-signal-200 hover:border-signal-400/30"
                     title="Copy /link command"
                   >
                     /link {link.code}
@@ -263,8 +261,8 @@ export function TelegramLinkCard({ compact = false }: { compact?: boolean }) {
                   to the bot.
                 </li>
                 <li>
-                  <span className="mr-1.5 inline-grid h-4 w-4 place-items-center rounded-full bg-white/[0.07] text-[10px] font-semibold text-slate-300">3</span>
-                  This card flips to <span className="text-mint-300">Telegram linked</span> automatically.
+                  <span className="mr-1.5 inline-grid h-5 w-5 place-items-center rounded-md bg-white/[0.07] text-[10px] font-semibold text-slate-300">3</span>
+                  This card flips to <span className="text-signal-300">Telegram linked</span> automatically.
                 </li>
               </ol>
               <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -276,7 +274,7 @@ export function TelegramLinkCard({ compact = false }: { compact?: boolean }) {
                 </button>
               </div>
               <p className="mt-2.5 inline-flex items-center gap-1.5 text-[11px] text-slate-500">
-                <Spinner size={11} className="text-mint-300" /> Waiting for Telegram confirmation…
+                <Spinner size={11} className="text-signal-300" /> Waiting for Telegram confirmation…
               </p>
             </>
           ) : (

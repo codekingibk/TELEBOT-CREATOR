@@ -4,6 +4,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
 import { api, errorMessage, type ProjectDetail, type User } from "../../lib/api";
 import { formatDate } from "../../lib/format";
+import { nibReact } from "../../mascot/bus";
 import { ConfirmModal, ErrorAlert, Spinner, ToggleSwitch } from "../ui";
 
 interface SettingsTabProps {
@@ -67,9 +68,11 @@ export function SettingsTab({ project, onUpdated, onRegenerated, onDeleted }: Se
       const tokenNote = token.trim() ? " Token updated and bot stopped if it was running." : "";
       const emojiNote = emojis !== emojiOn ? " Restart the bot to apply the emoji reply setting to a running instance." : "";
       push(`Settings saved.${tokenNote}${emojiNote}`, "success");
+      nibReact("happy", undefined, 2600);
       void refresh();
     } catch (err) {
       setSaveError(errorMessage(err));
+      nibReact("sad", undefined, 2600);
     } finally {
       setSaving(false);
     }
@@ -86,8 +89,10 @@ export function SettingsTab({ project, onUpdated, onRegenerated, onDeleted }: Se
       setRegenOpen(false);
       onRegenerated(data.project);
       push("Files regenerated. Install dependencies again before starting the bot.", "success");
+      nibReact("excited", "Fresh files! Install packages and it's ready to fly.", 5200);
     } catch (err) {
       push(errorMessage(err), "error");
+      nibReact("sad", undefined, 2800);
       if (err instanceof Error && /credit/i.test(err.message)) void refresh();
     } finally {
       setRegenerating(false);
@@ -100,9 +105,11 @@ export function SettingsTab({ project, onUpdated, onRegenerated, onDeleted }: Se
       await api(`/projects/${project.id}`, { method: "DELETE" });
       setDeleteOpen(false);
       push(`Deleted ${project.name}.`, "success");
+      nibReact("sad", `${project.name} is gone. We'll always have the logs.`, 5600);
       onDeleted();
     } catch (err) {
       push(errorMessage(err), "error");
+      nibReact("curious", "That remove didn't go through. Check the notice.", 4200);
     } finally {
       setDeleting(false);
     }
@@ -168,15 +175,15 @@ export function SettingsTab({ project, onUpdated, onRegenerated, onDeleted }: Se
               </div>
             </div>
 
-            <div className="rounded-xl border border-white/[0.07] bg-gradient-to-br from-white/[0.035] to-transparent p-4">
+            <div className="panel-soft p-4">
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-white">
-                    <Smile size={15} className="text-violet-300" /> Emoji replies
+                    <Smile size={15} className="text-signal-300" /> Emoji replies
                     <span
-                      className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                      className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${
                         emojis
-                          ? "border-mint-400/25 bg-mint-400/10 text-mint-300"
+                          ? "border-signal-400/25 bg-signal-400/10 text-signal-300"
                           : "border-white/10 bg-white/[0.04] text-slate-400"
                       }`}
                     >
@@ -237,7 +244,14 @@ export function SettingsTab({ project, onUpdated, onRegenerated, onDeleted }: Se
               <p className="mt-1 text-sm leading-relaxed text-slate-400">
                 Permanently stop the bot, delete its workspace on the runner and remove its files and conversation history. This cannot be undone.
               </p>
-              <button type="button" className="btn-danger btn-sm mt-3" onClick={() => setDeleteOpen(true)}>
+              <button
+                type="button"
+                className="btn-danger btn-sm mt-3"
+                onClick={() => {
+                  setDeleteOpen(true);
+                  nibReact("sad", `Oh no — ${project.name}? I'll miss it. Are you sure?`, 9000);
+                }}
+              >
                 <Trash2 size={13} /> Delete {project.name}
               </button>
             </div>
@@ -269,14 +283,14 @@ export function SettingsTab({ project, onUpdated, onRegenerated, onDeleted }: Se
           ))}
         </dl>
         <div className="mt-4">
-          <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Capabilities</p>
+          <p className="mb-2 text-xs font-medium text-slate-400">Capabilities</p>
           <div className="flex flex-wrap gap-1.5">
             {(project.blueprint?.capabilities || []).map((cap) => (
               <span key={cap} className="chip !px-2 !py-0.5 !text-[11px]">{cap.replace(/_/g, " ")}</span>
             ))}
           </div>
         </div>
-        <p className="mt-4 break-all font-mono text-[10.5px] text-slate-600">ID {project.id}</p>
+        <p className="mt-4 break-all font-mono text-[10.5px] text-slate-500">ID {project.id}</p>
       </aside>
 
       <ConfirmModal
@@ -315,7 +329,10 @@ export function SettingsTab({ project, onUpdated, onRegenerated, onDeleted }: Se
         message="The bot is stopped immediately, its workspace is removed from the runner and the project disappears from your account. This cannot be undone."
         confirmLabel={deleting ? "Deleting…" : "Delete permanently"}
         onConfirm={() => void remove()}
-        onClose={() => setDeleteOpen(false)}
+        onClose={() => {
+          setDeleteOpen(false);
+          nibReact("happy", "Phew — crisis averted. I knew you two would work it out.", 6000);
+        }}
         busy={deleting}
       />
     </div>

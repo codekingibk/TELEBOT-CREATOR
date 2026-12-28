@@ -3,10 +3,9 @@ import { Link } from "wouter";
 import { ShieldCheck } from "lucide-react";
 import { Logo } from "../components/Logo";
 import { OfficialBotLine } from "../components/ui";
-import { Aurora } from "../components/reactbits";
 import { useAuth } from "../context/AuthContext";
 
-const mono = "font-mono text-[12.5px] text-mint-200";
+const mono = "font-mono text-[12.5px] text-signal-200";
 
 const SECTIONS: { title: string; body: ReactNode }[] = [
   {
@@ -52,7 +51,7 @@ const SECTIONS: { title: string; body: ReactNode }[] = [
       <>
         <p>
           You can also use our services on Telegram via{" "}
-          <a href="https://t.me/Telebot_officialBot" target="_blank" rel="noreferrer" className="font-medium text-mint-300 hover:text-mint-200">
+          <a href="https://t.me/Telebot_officialBot" target="_blank" rel="noreferrer" className="font-medium text-signal-300 hover:text-signal-200">
             @Telebot_officialBot
           </a>
           . When you message it, Telegram shares your user ID, chat ID, display name and message content with our runner so we
@@ -149,7 +148,7 @@ const SECTIONS: { title: string; body: ReactNode }[] = [
       <p>
         You can access and update your account details, delete projects, change emoji replies, unlink Telegram, clear AI
         conversations and request account deletion. For deletion or privacy questions, contact us through{" "}
-        <a href="https://t.me/Telebot_officialBot" target="_blank" rel="noreferrer" className="font-medium text-mint-300 hover:text-mint-200">
+        <a href="https://t.me/Telebot_officialBot" target="_blank" rel="noreferrer" className="font-medium text-signal-300 hover:text-signal-200">
           @Telebot_officialBot
         </a>
         .
@@ -171,36 +170,35 @@ export function PrivacyPage() {
   const { meta } = useAuth();
   return (
     <div className="relative min-h-screen overflow-hidden">
-      <Aurora className="opacity-40" opacity={0.6} />
-      <div className="pointer-events-none absolute inset-0 -z-10 bg-grid-fade opacity-50" />
-      <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-ink-950/75 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 w-full max-w-4xl items-center justify-between px-4 md:px-8">
+      <div className="blueprint-grid pointer-events-none absolute inset-x-0 top-0 -z-10 h-[420px]" aria-hidden="true" />
+      <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-ink-950/90 backdrop-blur-xl">
+        <div className="mx-auto flex h-16 w-full max-w-4xl items-center justify-between px-5 md:px-8">
           <Logo />
           <Link href="/" className="btn-ghost btn-sm">Back to home</Link>
         </div>
       </header>
-      <main className="relative mx-auto w-full max-w-4xl px-4 py-12 md:px-8">
+      <main className="relative mx-auto w-full max-w-3xl px-5 py-12 md:px-8 md:py-16">
         <span className="eyebrow">
-          <ShieldCheck size={13} /> Privacy policy
+          <ShieldCheck size={13} aria-hidden="true" /> Privacy policy
         </span>
-        <h1 className="mt-4 font-display text-3xl font-bold tracking-tight text-white md:text-4xl">Privacy Policy</h1>
+        <h1 className="mt-3 font-display text-3xl font-bold tracking-[-0.03em] text-white md:text-4xl">Privacy Policy</h1>
         <p className="mt-2 text-sm text-slate-500">Last updated: December 26, 2026</p>
-        <p className="mt-6 max-w-3xl text-base leading-relaxed text-slate-400">
+        <p className="mt-6 text-[15px] leading-relaxed text-slate-300">
           TeleBot Creator (“we”, “us”) is a tool for generating, running and managing Telegram bots, on the web and through our
           official Telegram bot. This policy explains what we collect, why, and the choices you have. We designed the service
           to collect as little personal data as possible.
         </p>
 
-        <div className="mt-10 space-y-5">
+        <div className="mt-10 space-y-8">
           {SECTIONS.map((section) => (
-            <section key={section.title} className="panel p-6">
-              <h2 className="font-display text-lg font-semibold text-white">{section.title}</h2>
+            <section key={section.title} className="border-t border-white/[0.08] pt-6">
+              <h2 className="font-display text-lg font-semibold tracking-[-0.015em] text-white">{section.title}</h2>
               <div className="mt-3 text-sm leading-relaxed text-slate-400">{section.body}</div>
             </section>
           ))}
         </div>
 
-        <div className="mt-10">
+        <div className="mt-10 border-t border-white/[0.08] pt-6">
           <OfficialBotLine url={meta?.officialBot.url} />
         </div>
       </main>

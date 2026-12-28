@@ -165,11 +165,10 @@ export function TerminalTab({ project, initialLogs, subscribe, connected, onProj
   return (
     <div className="space-y-4">
       <div className="panel overflow-hidden">
-        <div className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/60 to-transparent" />
         <div className="flex items-center gap-2 border-b border-white/[0.06] bg-ink-950/50 px-4 py-2.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-rose-400/70" />
-          <span className="h-2.5 w-2.5 rounded-full bg-amber-300/70" />
-          <span className="h-2.5 w-2.5 rounded-full bg-mint-400/70" />
+          <span className="h-2 w-2 rounded-[2px] bg-white/15" />
+          <span className="h-2 w-2 rounded-[2px] bg-white/15" />
+          <span className="h-2 w-2 rounded-[2px] bg-signal-400/70" />
           <span className="ml-2 inline-flex items-center gap-1.5 font-mono text-[11px] text-slate-500">
             <SquareTerminal size={12} /> {project.name} — live terminal
           </span>
@@ -181,11 +180,11 @@ export function TerminalTab({ project, initialLogs, subscribe, connected, onProj
 
         <div
           ref={scrollRef}
-          className="h-[54vh] overflow-y-auto bg-[#03060b] bg-dots p-4 font-mono text-[12.5px] leading-relaxed"
+          className="h-[54vh] overflow-y-auto bg-[#0a0b0d] p-4 font-mono text-[12.5px] leading-relaxed"
           onClick={() => inputRef.current?.focus()}
         >
           {lines.length === 0 ? (
-            <p className="text-slate-600">Terminal cleared. Type a command below.</p>
+            <p className="text-slate-500">Terminal cleared. Type a command below.</p>
           ) : (
             lines.map((line) => (
               <p key={line.id} className={`whitespace-pre-wrap break-words ${KIND_CLASSES[line.kind]}`}>
@@ -200,11 +199,11 @@ export function TerminalTab({ project, initialLogs, subscribe, connected, onProj
           )}
         </div>
 
-        <form onSubmit={submit} className="flex items-center gap-2 border-t border-white/[0.06] bg-[#05090f] px-4 py-3">
+        <form onSubmit={submit} className="flex items-center gap-2 border-t border-white/[0.06] bg-ink-900 px-4 py-3">
           <span className="font-mono text-sm text-mint-300">$</span>
           <input
             ref={inputRef}
-            className="min-w-0 flex-1 bg-transparent font-mono text-[13px] text-slate-100 placeholder:text-slate-600 outline-none"
+            className="min-w-0 flex-1 bg-transparent font-mono text-[13px] text-slate-100 placeholder:text-slate-500 outline-none"
             value={input}
             onChange={(event) => setInput(event.target.value)}
             onKeyDown={onKeyDown}
@@ -220,7 +219,7 @@ export function TerminalTab({ project, initialLogs, subscribe, connected, onProj
       </div>
 
       <div>
-        <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Quick commands</p>
+        <p className="mb-2 text-xs font-medium text-slate-400">Quick commands</p>
         <div className="flex flex-wrap gap-2">
           {QUICK_COMMANDS.map((command) => (
             <button
@@ -228,7 +227,7 @@ export function TerminalTab({ project, initialLogs, subscribe, connected, onProj
               type="button"
               onClick={() => void runCommand(command)}
               disabled={running}
-              className="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 font-mono text-[11.5px] text-slate-400 transition hover:border-mint-400/35 hover:bg-mint-400/[0.06] hover:text-mint-200 disabled:opacity-50"
+              className="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 font-mono text-[11.5px] text-slate-400 transition-colors hover:border-signal-400/35 hover:bg-signal-400/[0.06] hover:text-signal-200 disabled:opacity-50"
             >
               {command}
             </button>

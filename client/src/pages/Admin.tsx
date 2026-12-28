@@ -18,11 +18,12 @@ import {
 } from "lucide-react";
 import { ActivityList } from "../components/ActivityList";
 import { ConfirmModal, ErrorAlert, Modal, PageHeader, Spinner, StatusBadge, ToggleSwitch } from "../components/ui";
-import { CountUp, ShinyText, SpotlightCard } from "../components/reactbits";
+import { CountUp } from "../components/reactbits";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { api, errorMessage, type AdminOverview, type Settings, type User } from "../lib/api";
 import { formatDate, formatUptime, timeAgo } from "../lib/format";
+import { nibReact } from "../mascot/bus";
 
 type AdminTab = "users" | "settings" | "activity" | "projects";
 
@@ -35,6 +36,8 @@ interface EditState {
   isAdmin: boolean;
   password: string;
 }
+
+const ROLE_CHIP = "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium";
 
 export function AdminPage() {
   const { user: currentUser, applySettings } = useAuth();
@@ -115,16 +118,24 @@ export function AdminPage() {
     }
   };
 
+  const askDelete = (target: User) => {
+    setDeleteTarget(target);
+    nibReact("sad", `Oh no — ${target.username}? I'll miss them around here. Are you sure?`, 9000);
+  };
+
   const deleteUser = async () => {
     if (!deleteTarget) return;
+    const targetName = deleteTarget.username;
     setDeleteBusy(true);
     try {
       await api(`/admin/users/${deleteTarget.id}`, { method: "DELETE" });
-      push(`Deleted ${deleteTarget.username} and their projects.`, "success");
+      push(`Deleted ${targetName} and their projects.`, "success");
       setDeleteTarget(null);
+      nibReact("sad", `${targetName} is gone. Their bots stopped too.`, 5600);
       await load(true);
     } catch (err) {
       push(errorMessage(err), "error");
+      nibReact("curious", "That remove didn't go through. Check the notice.", 4200);
     } finally {
       setDeleteBusy(false);
     }
@@ -182,32 +193,28 @@ export function AdminPage() {
       value: stats.users,
       note: `${stats.admins} admin · ${stats.premium} premium`,
       icon: Users,
-      color: "text-sky-400 border-sky-400/25 bg-sky-400/[0.08]",
-      spotlight: "rgba(110, 180, 255, 0.14)",
+      iconClass: "border-white/[0.1] bg-white/[0.03] text-slate-300",
     },
     {
       label: "Projects",
       value: stats.projects,
       note: "Generated bots across all users",
       icon: FolderCode,
-      color: "text-mint-300 border-mint-400/25 bg-mint-400/[0.08]",
-      spotlight: "rgba(69, 230, 174, 0.14)",
+      iconClass: "border-signal-400/25 bg-signal-400/[0.08] text-signal-300",
     },
     {
       label: "Running now",
       value: overview.running.running,
       note: `${overview.running.installing} installing`,
       icon: Activity,
-      color: "text-mint-300 border-mint-400/25 bg-mint-400/[0.08]",
-      spotlight: "rgba(69, 230, 174, 0.14)",
+      iconClass: "border-signal-400/25 bg-signal-400/[0.08] text-signal-300",
     },
     {
       label: "Credits in circulation",
       value: stats.totalCredits,
       note: "Sum of user balances",
       icon: Zap,
-      color: "text-amber-300 border-amber-400/25 bg-amber-400/[0.08]",
-      spotlight: "rgba(251, 191, 36, 0.14)",
+      iconClass: "border-white/[0.1] bg-white/[0.03] text-slate-300",
     },
   ];
 
@@ -216,10 +223,8 @@ export function AdminPage() {
       <PageHeader
         eyebrow={
           <span className="eyebrow">
-            <ShieldCheck size={12} />
-            <ShinyText speed={3.4} baseColor="rgba(127, 242, 205, 0.9)" shineColor="#ffffff">
-              Operator console
-            </ShinyText>
+            <ShieldCheck size={13} aria-hidden="true" />
+            Operator console
           </span>
         }
         title="Admin dashboard"
@@ -239,28 +244,26 @@ export function AdminPage() {
         }
       />
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <div data-tour="admin-stats" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {STAT_CARDS.map((card) => (
-          <SpotlightCard key={card.label} className="panel p-3.5 transition hover:border-white/[0.14] sm:p-5" spotlightColor={card.spotlight}>
-            <div className="relative z-10">
-              <div className="flex items-start justify-between gap-2">
-                <span className="min-w-0 text-[10px] font-semibold uppercase leading-snug tracking-[0.1em] text-slate-500 sm:text-xs sm:tracking-[0.12em]">{card.label}</span>
-                <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg border sm:h-8 sm:w-8 ${card.color}`}>
-                  <card.icon size={14} />
-                </span>
-              </div>
-              <p className="mt-2.5 font-display text-xl font-bold text-white sm:mt-3 sm:text-2xl">
-                <CountUp to={card.value} />
-              </p>
-              <p className="mt-1 text-[11px] leading-snug text-slate-500 sm:text-xs">{card.note}</p>
+          <div key={card.label} className="panel p-3.5 sm:p-5">
+            <div className="flex items-start justify-between gap-2">
+              <span className="min-w-0 text-xs font-medium leading-snug text-slate-400">{card.label}</span>
+              <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg border sm:h-8 sm:w-8 ${card.iconClass}`}>
+                <card.icon size={14} />
+              </span>
             </div>
-          </SpotlightCard>
+            <p className="mt-2.5 font-display text-xl font-bold text-white sm:mt-3 sm:text-2xl">
+              <CountUp to={card.value} />
+            </p>
+            <p className="mt-1 text-[11px] leading-snug text-slate-500 sm:text-xs">{card.note}</p>
+          </div>
         ))}
       </div>
 
       <div className="panel mt-4 grid grid-cols-1 gap-3 p-4 text-xs text-slate-400 sm:grid-cols-2 lg:grid-cols-4">
         <div className="flex items-center gap-2.5">
-          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-sky-400/20 bg-sky-400/[0.08] text-sky-400">
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-white/[0.1] bg-white/[0.03] text-slate-300">
             <Database size={13} />
           </span>
           <span>
@@ -271,7 +274,7 @@ export function AdminPage() {
           <span
             className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg border ${
               overview.officialBot.running
-                ? "border-mint-400/25 bg-mint-400/[0.08] text-mint-300"
+                ? "border-signal-400/25 bg-signal-400/[0.08] text-signal-300"
                 : "border-amber-400/25 bg-amber-400/[0.08] text-amber-300"
             }`}
           >
@@ -279,14 +282,14 @@ export function AdminPage() {
           </span>
           <span>
             Official bot:{" "}
-            <strong className={overview.officialBot.running ? "text-mint-300" : "text-amber-300"}>
+            <strong className={overview.officialBot.running ? "text-signal-300" : "text-amber-300"}>
               {overview.officialBot.running ? "polling" : overview.officialBot.enabled ? "offline" : "disabled"}
             </strong>{" "}
             · {overview.officialBot.handled.toLocaleString()} updates
           </span>
         </div>
         <div className="flex items-center gap-2.5">
-          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-violet-400/20 bg-violet-400/[0.08] text-violet-300">
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-white/[0.1] bg-white/[0.03] text-slate-300">
             <Cpu size={13} />
           </span>
           <span>
@@ -294,7 +297,7 @@ export function AdminPage() {
           </span>
         </div>
         <div className="flex items-center gap-2.5">
-          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-mint-400/25 bg-mint-400/[0.08] text-mint-300">
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-signal-400/25 bg-signal-400/[0.08] text-signal-300">
             <Settings2 size={13} />
           </span>
           <span>
@@ -308,7 +311,7 @@ export function AdminPage() {
         )}
       </div>
 
-      <div className="mt-5 grid grid-cols-2 gap-1 rounded-xl border border-white/[0.07] bg-ink-900/60 p-1 backdrop-blur sm:flex sm:gap-1 sm:overflow-x-auto">
+      <div className="mt-5 grid grid-cols-2 gap-1 rounded-xl border border-white/[0.07] bg-ink-900 p-1 sm:flex sm:gap-1 sm:overflow-x-auto">
         {(
           [
             { id: "users", label: `Users (${stats.users})`, icon: Users },
@@ -324,15 +327,16 @@ export function AdminPage() {
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={`inline-flex min-w-0 flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 rounded-lg px-2 py-2 text-center text-[12.5px] font-medium leading-tight transition sm:shrink-0 sm:gap-2 sm:px-3.5 sm:text-sm ${
+              className={`inline-flex min-w-0 flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 rounded-lg px-2 py-2 text-center text-[12.5px] font-medium leading-tight transition-colors sm:shrink-0 sm:gap-2 sm:px-3.5 sm:text-sm ${
                 active
-                  ? "bg-gradient-to-r from-mint-400/15 to-sky-400/10 text-mint-200 shadow-[inset_0_0_0_1px_rgba(69,230,174,0.22)]"
+                  ? "bg-white/[0.07] text-white shadow-[inset_0_0_0_1px_rgba(244,241,234,0.12)]"
                   : "text-slate-400 hover:bg-white/[0.04] hover:text-slate-200"
               }`}
             >
-              <Icon size={15} className="shrink-0" /> {item.label}
+              <Icon size={15} className="shrink-0" />
+              <span>{item.label}</span>
               {item.id === "settings" && overview.settings.maintenanceEnabled && (
-                <span className="rounded-full border border-amber-400/25 bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">maintenance</span>
+                <span className="rounded-md border border-amber-400/25 bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-200">maintenance</span>
               )}
             </button>
           );
@@ -350,36 +354,36 @@ export function AdminPage() {
                 return (
                   <li key={row.id} className="p-4">
                     <div className="flex items-center gap-3">
-                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-mint-400/30 to-sky-500/30 font-display text-sm font-bold text-mint-200 ring-1 ring-white/10">
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] border border-white/[0.1] bg-white/[0.03] font-display text-sm font-bold text-signal-200">
                         {row.username.slice(0, 1).toUpperCase()}
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold text-white">
                           {row.username} {isSelf && <span className="text-[11px] font-normal text-slate-500">(you)</span>}
                         </p>
-                        <p className="text-[11px] text-slate-600">
+                        <p className="text-[11px] text-slate-500">
                           Last login {timeAgo(row.lastLoginAt)}
                         </p>
                       </div>
                       <div className="shrink-0 text-right">
                         <p className="font-mono text-sm font-semibold text-slate-200">{row.isAdmin ? "∞" : row.credits.toLocaleString()}</p>
-                        <p className="text-[10px] uppercase tracking-wide text-slate-600">credits</p>
+                        <p className="text-[10px] text-slate-500">credits</p>
                       </div>
                     </div>
                     <p className="mt-1.5 break-all text-[11px] leading-snug text-slate-500">{row.email}</p>
                     <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
                       {row.isAdmin && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/25 bg-rose-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-rose-300">
+                        <span className={`${ROLE_CHIP} border-rose-500/25 bg-rose-500/10 text-rose-300`}>
                           <ShieldCheck size={10} /> Admin
                         </span>
                       )}
                       {row.isPremium && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/25 bg-amber-400/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-300">
+                        <span className={`${ROLE_CHIP} border-amber-400/25 bg-amber-400/10 text-amber-300`}>
                           <Zap size={10} /> Premium
                         </span>
                       )}
                       {!row.isAdmin && !row.isPremium && (
-                        <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Free</span>
+                        <span className={`${ROLE_CHIP} border-white/10 bg-white/[0.04] text-slate-400`}>Free</span>
                       )}
                       <span className="ml-auto">Joined {formatDate(row.createdAt)}</span>
                     </div>
@@ -423,7 +427,7 @@ export function AdminPage() {
                         className="btn-danger btn-sm ml-auto !px-2.5 !py-2 !text-[11px] sm:!py-1.5"
                         disabled={busy || isSelf || row.isAdmin}
                         title={isSelf ? "You cannot delete yourself" : row.isAdmin ? "Demote this admin first" : "Delete user and their projects"}
-                        onClick={() => setDeleteTarget(row)}
+                        onClick={() => askDelete(row)}
                       >
                         <Trash2 size={12} /> Delete
                       </button>
@@ -434,124 +438,123 @@ export function AdminPage() {
             </ul>
 
             <div className="panel hidden overflow-hidden md:block">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[820px]">
-                <thead className="border-b border-white/[0.06] bg-white/[0.015]">
-                  <tr>
-                    <th className="table-head">User</th>
-                    <th className="table-head">Role</th>
-                    <th className="table-head">Credits</th>
-                    <th className="table-head">Joined</th>
-                    <th className="table-head text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/[0.05]">
-                  {overview.users.map((row) => {
-                    const isSelf = row.id === currentUser?.id;
-                    const busy = rowBusy === row.id;
-                    return (
-                      <tr key={row.id} className="transition hover:bg-white/[0.02]">
-                        <td className="table-cell">
-                          <div className="flex items-center gap-3">
-                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-mint-400/30 to-sky-500/30 font-display text-sm font-bold text-mint-200 ring-1 ring-white/10">
-                              {row.username.slice(0, 1).toUpperCase()}
-                            </span>
-                            <div className="min-w-0">
-                              <p className="truncate font-medium text-white">
-                                {row.username} {isSelf && <span className="text-[11px] text-slate-500">(you)</span>}
-                              </p>
-                              <p className="truncate text-xs text-slate-500">{row.email}</p>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[820px]">
+                  <thead className="border-b border-white/[0.06] bg-white/[0.015]">
+                    <tr>
+                      <th className="table-head">User</th>
+                      <th className="table-head">Role</th>
+                      <th className="table-head">Credits</th>
+                      <th className="table-head">Joined</th>
+                      <th className="table-head text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.05]">
+                    {overview.users.map((row) => {
+                      const isSelf = row.id === currentUser?.id;
+                      const busy = rowBusy === row.id;
+                      return (
+                        <tr key={row.id} className="transition-colors hover:bg-white/[0.02]">
+                          <td className="table-cell">
+                            <div className="flex items-center gap-3">
+                              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] border border-white/[0.1] bg-white/[0.03] font-display text-sm font-bold text-signal-200">
+                                {row.username.slice(0, 1).toUpperCase()}
+                              </span>
+                              <div className="min-w-0">
+                                <p className="truncate font-medium text-white">
+                                  {row.username} {isSelf && <span className="text-[11px] text-slate-500">(you)</span>}
+                                </p>
+                                <p className="truncate text-xs text-slate-500">{row.email}</p>
+                              </div>
                             </div>
-                          </div>
-                        </td>
-                        <td className="table-cell">
-                          <div className="flex flex-wrap gap-1.5">
-                            {row.isAdmin && (
-                              <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/25 bg-rose-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-rose-300">
-                                <ShieldCheck size={10} /> Admin
-                              </span>
-                            )}
-                            {row.isPremium && (
-                              <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/25 bg-amber-400/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-300">
-                                <Zap size={10} /> Premium
-                              </span>
-                            )}
-                            {!row.isAdmin && !row.isPremium && (
-                              <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Free</span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="table-cell font-mono text-[13px]">
-                          {row.isAdmin ? "∞" : row.credits.toLocaleString()}
-                        </td>
-                        <td className="table-cell text-xs text-slate-500">
-                          {formatDate(row.createdAt)}
-                          <br />
-                          <span className="text-slate-600">last login {timeAgo(row.lastLoginAt)}</span>
-                        </td>
-                        <td className="table-cell">
-                          <div className="flex flex-wrap items-center justify-end gap-1.5">
-                            <button
-                              type="button"
-                              className="btn-ghost btn-sm !px-2 !py-1 !text-[11px]"
-                              disabled={busy}
-                              onClick={() => void patchUser(row.id, { creditDelta: 100 }, `Added 100 credits to ${row.username}.`)}
-                            >
-                              +100
-                            </button>
-                            <button
-                              type="button"
-                              className="btn-ghost btn-sm !px-2 !py-1 !text-[11px]"
-                              disabled={busy || row.credits <= 0}
-                              onClick={() => void patchUser(row.id, { creditDelta: -Math.min(10, row.credits) }, `Removed credits from ${row.username}.`)}
-                            >
-                              −10
-                            </button>
-                            <button
-                              type="button"
-                              className="btn-ghost btn-sm !px-2 !py-1 !text-[11px]"
-                              disabled={busy}
-                              onClick={() =>
-                                setEdit({
-                                  id: row.id,
-                                  username: row.username,
-                                  email: row.email,
-                                  credits: row.credits,
-                                  isPremium: row.isPremium,
-                                  isAdmin: row.isAdmin,
-                                  password: "",
-                                })
-                              }
-                            >
-                              <PencilLine size={12} /> Edit
-                            </button>
-                            <button
-                              type="button"
-                              className="btn-danger btn-sm !px-2 !py-1 !text-[11px]"
-                              disabled={busy || isSelf || row.isAdmin}
-                              title={isSelf ? "You cannot delete yourself" : row.isAdmin ? "Demote this admin first" : "Delete user and their projects"}
-                              onClick={() => setDeleteTarget(row)}
-                            >
-                              <Trash2 size={12} />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                          </td>
+                          <td className="table-cell">
+                            <div className="flex flex-wrap gap-1.5">
+                              {row.isAdmin && (
+                                <span className={`${ROLE_CHIP} border-rose-500/25 bg-rose-500/10 text-rose-300`}>
+                                  <ShieldCheck size={10} /> Admin
+                                </span>
+                              )}
+                              {row.isPremium && (
+                                <span className={`${ROLE_CHIP} border-amber-400/25 bg-amber-400/10 text-amber-300`}>
+                                  <Zap size={10} /> Premium
+                                </span>
+                              )}
+                              {!row.isAdmin && !row.isPremium && (
+                                <span className={`${ROLE_CHIP} border-white/10 bg-white/[0.04] text-slate-400`}>Free</span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="table-cell font-mono text-[13px]">
+                            {row.isAdmin ? "∞" : row.credits.toLocaleString()}
+                          </td>
+                          <td className="table-cell text-xs text-slate-500">
+                            {formatDate(row.createdAt)}
+                            <br />
+                            <span className="text-slate-500">last login {timeAgo(row.lastLoginAt)}</span>
+                          </td>
+                          <td className="table-cell">
+                            <div className="flex flex-wrap items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                className="btn-ghost btn-sm !px-2 !py-1 !text-[11px]"
+                                disabled={busy}
+                                onClick={() => void patchUser(row.id, { creditDelta: 100 }, `Added 100 credits to ${row.username}.`)}
+                              >
+                                +100
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-ghost btn-sm !px-2 !py-1 !text-[11px]"
+                                disabled={busy || row.credits <= 0}
+                                onClick={() => void patchUser(row.id, { creditDelta: -Math.min(10, row.credits) }, `Removed credits from ${row.username}.`)}
+                              >
+                                −10
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-ghost btn-sm !px-2 !py-1 !text-[11px]"
+                                disabled={busy}
+                                onClick={() =>
+                                  setEdit({
+                                    id: row.id,
+                                    username: row.username,
+                                    email: row.email,
+                                    credits: row.credits,
+                                    isPremium: row.isPremium,
+                                    isAdmin: row.isAdmin,
+                                    password: "",
+                                  })
+                                }
+                              >
+                                <PencilLine size={12} /> Edit
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-danger btn-sm !px-2 !py-1 !text-[11px]"
+                                disabled={busy || isSelf || row.isAdmin}
+                                title={isSelf ? "You cannot delete yourself" : row.isAdmin ? "Demote this admin first" : "Delete user and their projects"}
+                                onClick={() => askDelete(row)}
+                              >
+                                <Trash2 size={12} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </>
         )}
 
         {tab === "settings" && form && (
           <form onSubmit={saveSettings} className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[1fr_340px]">
-            <div className="panel relative overflow-hidden p-5">
-              <div className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-mint-400/60 to-transparent" />
+            <div className="panel p-5">
               <h2 className="font-display text-base font-semibold text-white">Pricing &amp; signup</h2>
-              <p className="mt-1 text-xs text-slate-500">Credit costs apply immediately to every user. Admins never pay credits.</p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-500">Credit costs apply immediately to every user. Admins never pay credits.</p>
               <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {[
                   { key: "generationCost", label: "Generate / regenerate bot", max: 10000 },
@@ -603,7 +606,7 @@ export function AdminPage() {
                 </div>
               </div>
 
-              <div className="mt-5 flex items-center justify-between gap-3">
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
                 <p className="text-[11px] text-slate-500">Changes broadcast to open sessions in real time.</p>
                 <button type="submit" className="btn-primary btn-sm shrink-0" disabled={savingSettings}>
                   {savingSettings ? <Spinner size={13} /> : <Save size={13} />} Save settings
@@ -611,24 +614,24 @@ export function AdminPage() {
               </div>
             </div>
 
-            <aside className="gradient-border overflow-hidden rounded-2xl p-5">
+            <aside className="panel p-5">
               <h2 className="font-display text-base font-semibold text-white">Live preview</h2>
               <div className="mt-4 space-y-2 text-sm">
-                <div className="flex justify-between rounded-lg border border-white/[0.06] bg-ink-950/50 px-3 py-2">
+                <div className="flex justify-between gap-3 rounded-lg border border-white/[0.06] bg-ink-950/50 px-3 py-2">
                   <span className="text-slate-400">New account gets</span>
-                  <span className="font-mono text-mint-300">{form.signupCredits} credits</span>
+                  <span className="font-mono text-signal-300">{form.signupCredits} credits</span>
                 </div>
-                <div className="flex justify-between rounded-lg border border-white/[0.06] bg-ink-950/50 px-3 py-2">
+                <div className="flex justify-between gap-3 rounded-lg border border-white/[0.06] bg-ink-950/50 px-3 py-2">
                   <span className="text-slate-400">Bot generation</span>
-                  <span className="font-mono text-mint-300">{form.generationCost} credits</span>
+                  <span className="font-mono text-signal-300">{form.generationCost} credits</span>
                 </div>
-                <div className="flex justify-between rounded-lg border border-white/[0.06] bg-ink-950/50 px-3 py-2">
+                <div className="flex justify-between gap-3 rounded-lg border border-white/[0.06] bg-ink-950/50 px-3 py-2">
                   <span className="text-slate-400">AI chat</span>
-                  <span className="font-mono text-mint-300">{form.chatCost} credits</span>
+                  <span className="font-mono text-signal-300">{form.chatCost} credits</span>
                 </div>
-                <div className="flex justify-between rounded-lg border border-white/[0.06] bg-ink-950/50 px-3 py-2">
+                <div className="flex justify-between gap-3 rounded-lg border border-white/[0.06] bg-ink-950/50 px-3 py-2">
                   <span className="text-slate-400">Debug reply</span>
-                  <span className="font-mono text-mint-300">{form.debugCost} credits</span>
+                  <span className="font-mono text-signal-300">{form.debugCost} credits</span>
                 </div>
               </div>
               <div className={`mt-4 rounded-xl border px-3.5 py-3 text-xs leading-relaxed ${form.maintenanceEnabled ? "border-amber-400/25 bg-amber-400/[0.07] text-amber-200" : "border-white/[0.06] bg-white/[0.02] text-slate-500"}`}>
@@ -676,44 +679,44 @@ export function AdminPage() {
             </ul>
 
             <div className="panel hidden overflow-hidden md:block">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[720px]">
-                <thead className="border-b border-white/[0.06] bg-white/[0.015]">
-                  <tr>
-                    <th className="table-head">Bot</th>
-                    <th className="table-head">Owner</th>
-                    <th className="table-head">Status</th>
-                    <th className="table-head">Files</th>
-                    <th className="table-head">Created</th>
-                    <th className="table-head text-right">Open</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/[0.05]">
-                  {overview.projects.map((project) => (
-                    <tr key={project.id} className="transition hover:bg-white/[0.02]">
-                      <td className="table-cell">
-                        <p className="font-medium text-white">{project.name}</p>
-                        <p className="truncate text-xs text-slate-500">@{project.username}</p>
-                      </td>
-                      <td className="table-cell text-xs">{project.ownerUsername}</td>
-                      <td className="table-cell"><StatusBadge status={project.status} /></td>
-                      <td className="table-cell font-mono text-xs">{project.fileCount}</td>
-                      <td className="table-cell text-xs text-slate-500">{formatDate(project.createdAt)}</td>
-                      <td className="table-cell text-right">
-                        <Link href={`/app/projects/${project.id}`} className="btn-ghost btn-sm !px-2 !py-1 !text-[11px]">
-                          Workspace <ExternalLink size={11} />
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                  {overview.projects.length === 0 && (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[720px]">
+                  <thead className="border-b border-white/[0.06] bg-white/[0.015]">
                     <tr>
-                      <td colSpan={6} className="table-cell py-10 text-center text-slate-500">No projects yet.</td>
+                      <th className="table-head">Bot</th>
+                      <th className="table-head">Owner</th>
+                      <th className="table-head">Status</th>
+                      <th className="table-head">Files</th>
+                      <th className="table-head">Created</th>
+                      <th className="table-head text-right">Open</th>
                     </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.05]">
+                    {overview.projects.map((project) => (
+                      <tr key={project.id} className="transition-colors hover:bg-white/[0.02]">
+                        <td className="table-cell">
+                          <p className="font-medium text-white">{project.name}</p>
+                          <p className="truncate text-xs text-slate-500">@{project.username}</p>
+                        </td>
+                        <td className="table-cell text-xs">{project.ownerUsername}</td>
+                        <td className="table-cell"><StatusBadge status={project.status} /></td>
+                        <td className="table-cell font-mono text-xs">{project.fileCount}</td>
+                        <td className="table-cell text-xs text-slate-500">{formatDate(project.createdAt)}</td>
+                        <td className="table-cell text-right">
+                          <Link href={`/app/projects/${project.id}`} className="btn-ghost btn-sm !px-2 !py-1 !text-[11px]">
+                            Workspace <ExternalLink size={11} />
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                    {overview.projects.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="table-cell py-10 text-center text-slate-500">No projects yet.</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </>
         )}
@@ -800,7 +803,10 @@ export function AdminPage() {
         }
         confirmLabel={deleteBusy ? "Deleting…" : "Delete user"}
         onConfirm={() => void deleteUser()}
-        onClose={() => setDeleteTarget(null)}
+        onClose={() => {
+          setDeleteTarget(null);
+          nibReact("happy", "Phew — account spared. Good call.", 6000);
+        }}
         busy={deleteBusy}
       />
     </div>

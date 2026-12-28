@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "wouter";
 import { Bot, FolderOpen, Layers, Play, PlusCircle, RefreshCw, Square } from "lucide-react";
 import { EmptyState, ErrorAlert, PageHeader, Spinner, StatusBadge } from "../components/ui";
-import { SpotlightCard } from "../components/reactbits";
 import { useToast } from "../context/ToastContext";
 import { useAuth } from "../context/AuthContext";
 import { api, errorMessage, type Project } from "../lib/api";
@@ -55,44 +54,46 @@ export function ProjectsPage() {
 
   return (
     <div>
-      <PageHeader
-        eyebrow={
-          <span className="eyebrow">
-            <Layers size={12} /> Bot library
-          </span>
-        }
-        title="Projects"
-        description="Every bot you have generated. Open one to edit files, run commands and chat with the AI assistant."
-        actions={
-          <>
-            <button
-              type="button"
-              className="btn-ghost btn-sm"
-              onClick={() => {
-                setRefreshing(true);
-                void load(true);
-              }}
-              disabled={refreshing}
-            >
-              <RefreshCw size={14} className={refreshing ? "animate-spin" : ""} /> Refresh
-            </button>
-            <Link href="/app/new" className="btn-primary btn-sm">
-              <PlusCircle size={15} /> New Bot
-            </Link>
-          </>
-        }
-      />
+      <div data-tour="projects-intro">
+        <PageHeader
+          eyebrow={
+            <span className="eyebrow">
+              <Layers size={13} aria-hidden="true" /> Bot library
+            </span>
+          }
+          title="Projects"
+          description="Every bot you have generated. Open one to edit files, run commands and chat with the AI assistant."
+          actions={
+            <>
+              <button
+                type="button"
+                className="btn-ghost btn-sm"
+                onClick={() => {
+                  setRefreshing(true);
+                  void load(true);
+                }}
+                disabled={refreshing}
+              >
+                <RefreshCw size={14} className={refreshing ? "animate-spin" : ""} /> Refresh
+              </button>
+              <Link href="/app/new" className="btn-primary btn-sm">
+                <PlusCircle size={15} /> New Bot
+              </Link>
+            </>
+          }
+        />
 
-      {!loading && projects.length > 0 && (
-        <div className="mb-4 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-          <span className="chip">
-            <Bot size={12} className="text-mint-300" /> {projects.length} bot{projects.length === 1 ? "" : "s"}
-          </span>
-          <span className="chip">
-            <span className="h-1.5 w-1.5 rounded-full bg-mint-400 animate-pulse" /> {runningCount} running
-          </span>
-        </div>
-      )}
+        {!loading && projects.length > 0 && (
+          <div className="mb-4 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+            <span className="chip">
+              <Bot size={12} className="text-signal-300" /> {projects.length} bot{projects.length === 1 ? "" : "s"}
+            </span>
+            <span className="chip">
+              <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-signal-400" /> {runningCount} running
+            </span>
+          </div>
+        )}
+      </div>
 
       {error && <ErrorAlert message={error} className="mb-5" />}
 
@@ -118,73 +119,71 @@ export function ProjectsPage() {
             const canStart = project.status === "stopped" || project.status === "error";
             const emojiOn = project.blueprint?.emojis !== false;
             return (
-              <SpotlightCard key={project.id} className="panel flex flex-col p-5 transition hover:border-mint-400/25">
-                <div className="relative z-10 flex flex-1 flex-col">
-                  <div className="flex items-start gap-3">
-                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-mint-400/20 bg-gradient-to-br from-mint-400/20 to-sky-500/20 font-display text-base font-bold text-mint-200">
-                      {project.name.slice(0, 1).toUpperCase()}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="truncate font-display text-base font-semibold text-white">{project.name}</h2>
-                        <StatusBadge status={project.status} />
-                      </div>
-                      <p className="truncate text-xs text-slate-500">
-                        @{project.username} · updated {timeAgo(project.updatedAt)}
-                      </p>
+              <article key={project.id} className="panel flex flex-col p-5 transition-colors hover:border-white/[0.16]">
+                <div className="flex items-start gap-3">
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-signal-400/25 bg-signal-400/[0.08] font-display text-base font-bold text-signal-200">
+                    {project.name.slice(0, 1).toUpperCase()}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="truncate font-display text-base font-semibold text-white">{project.name}</h2>
+                      <StatusBadge status={project.status} />
                     </div>
-                    <span
-                      className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
-                        emojiOn
-                          ? "border-violet-400/25 bg-violet-400/10 text-violet-300"
-                          : "border-white/10 bg-white/[0.04] text-slate-500"
-                      }`}
-                      title="Emoji replies"
-                    >
-                      {emojiOn ? "😊 Emoji" : "Plain text"}
-                    </span>
-                  </div>
-
-                  <p className="mt-3 text-sm leading-relaxed text-slate-400">
-                    {truncate(project.blueprint?.tagline || project.description, 140)}
-                  </p>
-
-                  <div className="mt-3 flex flex-wrap gap-1.5">
-                    {(project.blueprint?.capabilities || project.features || []).slice(0, 6).map((cap) => (
-                      <span key={cap} className="chip !px-2 !py-0.5 !text-[11px]">
-                        {capabilityLabel(cap)}
-                      </span>
-                    ))}
-                  </div>
-
-                  {project.lastError && (
-                    <p className="mt-3 rounded-lg border border-rose-500/20 bg-rose-500/[0.06] px-3 py-2 text-xs text-rose-200">
-                      {truncate(project.lastError, 140)}
+                    <p className="truncate text-xs text-slate-500">
+                      @{project.username} · updated {timeAgo(project.updatedAt)}
                     </p>
-                  )}
-
-                  <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/[0.06] pt-4">
-                    <Link href={`/app/projects/${project.id}`} className="btn-primary btn-sm">
-                      <FolderOpen size={14} /> Open workspace
-                    </Link>
-                    {project.status === "running" ? (
-                      <button type="button" className="btn-ghost btn-sm" onClick={() => control(project, "stop")} disabled={busy}>
-                        {busy ? <Spinner size={13} /> : <Square size={13} />} Stop
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="btn-ghost btn-sm"
-                        onClick={() => control(project, "start")}
-                        disabled={busy || !canStart}
-                      >
-                        {busy ? <Spinner size={13} /> : <Play size={13} />} {project.status === "installing" || project.status === "starting" ? "Working…" : "Start"}
-                      </button>
-                    )}
-                    <span className="ml-auto text-[11px] text-slate-600">{project.fileCount} files · token ••••{project.tokenHint}</span>
                   </div>
+                  <span
+                    className={`shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-medium ${
+                      emojiOn
+                        ? "border-white/[0.12] bg-white/[0.04] text-slate-300"
+                        : "border-white/[0.08] bg-white/[0.02] text-slate-500"
+                    }`}
+                    title="Emoji replies"
+                  >
+                    {emojiOn ? "😊 Emoji" : "Plain text"}
+                  </span>
                 </div>
-              </SpotlightCard>
+
+                <p className="mt-3 text-sm leading-relaxed text-slate-400">
+                  {truncate(project.blueprint?.tagline || project.description, 140)}
+                </p>
+
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {(project.blueprint?.capabilities || project.features || []).slice(0, 6).map((cap) => (
+                    <span key={cap} className="chip !px-2 !py-0.5 !text-[11px]">
+                      {capabilityLabel(cap)}
+                    </span>
+                  ))}
+                </div>
+
+                {project.lastError && (
+                  <p className="mt-3 rounded-lg border border-rose-500/20 bg-rose-500/[0.06] px-3 py-2 text-xs text-rose-200">
+                    {truncate(project.lastError, 140)}
+                  </p>
+                )}
+
+                <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/[0.06] pt-4">
+                  <Link href={`/app/projects/${project.id}`} className="btn-primary btn-sm">
+                    <FolderOpen size={14} /> Open workspace
+                  </Link>
+                  {project.status === "running" ? (
+                    <button type="button" className="btn-ghost btn-sm" onClick={() => control(project, "stop")} disabled={busy}>
+                      {busy ? <Spinner size={13} /> : <Square size={13} />} Stop
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn-ghost btn-sm"
+                      onClick={() => control(project, "start")}
+                      disabled={busy || !canStart}
+                    >
+                      {busy ? <Spinner size={13} /> : <Play size={13} />} {project.status === "installing" || project.status === "starting" ? "Working…" : "Start"}
+                    </button>
+                  )}
+                  <span className="ml-auto text-[11px] text-slate-500">{project.fileCount} files · token ••••{project.tokenHint}</span>
+                </div>
+              </article>
             );
           })}
         </div>

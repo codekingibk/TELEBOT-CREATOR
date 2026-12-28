@@ -3,6 +3,7 @@ import { Bug, MessageSquareText, Send, Trash2, Zap } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
 import { api, ApiError, errorMessage, type ChatMessage, type FileEntry, type ProjectDetail, type User } from "../../lib/api";
+import { nibReact } from "../../mascot/bus";
 import { ChatThread } from "../ChatThread";
 import { ConfirmModal, ErrorAlert, Spinner } from "../ui";
 
@@ -64,8 +65,15 @@ export function AITab({ project, refreshProject }: AITabProps) {
     setSending(true);
     setError("");
     setInput("");
+    nibReact("thinking", undefined, 6000);
     try {
-      const data = await api<{ messages: ChatMessage[]; user: User; provider: "ai" | "builtin"; charged: number }>("/ai/chat", {
+      const data = await api<{
+        messages: ChatMessage[];
+        user: User;
+        provider: "ai" | "builtin";
+        charged: number;
+        message?: ChatMessage;
+      }>("/ai/chat", {
         method: "POST",
         json: { projectId: project.id, message, mode },
       });
@@ -74,9 +82,17 @@ export function AITab({ project, refreshProject }: AITabProps) {
       if (data.provider === "builtin") {
         push("AI provider was unavailable — the built-in assistant answered without charging credits.", "info");
       }
+      const applied = (data.message?.changes || []).filter((change) => change.status === "applied");
+      if (applied.length > 0) {
+        // Valid patches are written server-side as soon as the reply lands — celebrate the clean diff.
+        nibReact("excited", `Patch applied to ${applied[0].path}. Clean diff!`, 5600);
+      } else {
+        nibReact("happy", undefined, 2600);
+      }
     } catch (err) {
       setInput(message);
       setError(errorMessage(err));
+      nibReact("sad", undefined, 2800);
       if (err instanceof ApiError && err.status === 402) void refresh();
     } finally {
       setSending(false);
@@ -102,9 +118,11 @@ export function AITab({ project, refreshProject }: AITabProps) {
           : `Applied patch to ${data.file.path}.`,
         "success"
       );
+      nibReact("excited", `Patch applied to ${data.file.path}. Clean diff!`, 4600);
       await refreshProject();
     } catch (err) {
       push(errorMessage(err), "error");
+      nibReact("sad", undefined, 2800);
     } finally {
       setChangeBusyId(null);
     }
@@ -118,8 +136,10 @@ export function AITab({ project, refreshProject }: AITabProps) {
         json: { projectId: project.id, messageId, changeId },
       });
       setMessages(data.messages);
+      nibReact("curious", "No patch then — I'll leave the code as it is.", 5000);
     } catch (err) {
       push(errorMessage(err), "error");
+      nibReact("sad", undefined, 2600);
     } finally {
       setChangeBusyId(null);
     }
@@ -132,6 +152,7 @@ export function AITab({ project, refreshProject }: AITabProps) {
       setMessages([]);
       setClearOpen(false);
       push("Conversation cleared.", "success");
+      nibReact("curious", undefined, 2200);
     } catch (err) {
       push(errorMessage(err), "error");
     } finally {
@@ -141,25 +162,23 @@ export function AITab({ project, refreshProject }: AITabProps) {
 
   return (
     <div className="panel overflow-hidden">
-      <div className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-violet-400/70 to-transparent" />
-      <div className="pointer-events-none absolute -right-16 -top-20 h-44 w-44 rounded-full bg-violet-500/10 blur-3xl" />
-      <div className="relative flex flex-wrap items-center gap-3 border-b border-white/[0.06] bg-ink-950/40 px-4 py-3">
-        <div className="flex items-center gap-2">
-          <span className="grid h-8 w-8 place-items-center rounded-lg border border-violet-400/20 bg-violet-400/10 text-violet-300">
+      <div className="flex flex-wrap items-center gap-3 border-b border-white/[0.06] bg-ink-950/40 px-4 py-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] border border-signal-400/25 bg-signal-400/[0.08] text-signal-300">
             <MessageSquareText size={15} />
           </span>
-          <div>
+          <div className="min-w-0">
             <p className="font-display text-sm font-semibold text-white">Project assistant</p>
             <p className="text-[11px] text-slate-500">Reads this bot's files{project.status === "error" ? " and error state" : ""} — adds commands and fixes automatically</p>
           </div>
         </div>
 
-        <div className="ml-auto flex items-center gap-1.5 rounded-xl border border-white/10 bg-ink-950/60 p-1">
+        <div className="ml-auto flex items-center gap-1 rounded-xl border border-white/[0.1] bg-ink-950/60 p-1">
           <button
             type="button"
             onClick={() => setMode("chat")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-              mode === "chat" ? "bg-violet-400/15 text-violet-200" : "text-slate-400 hover:text-slate-200"
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+              mode === "chat" ? "bg-signal-400/[0.15] text-signal-200" : "text-slate-400 hover:text-slate-200"
             }`}
           >
             <MessageSquareText size={13} /> Chat
@@ -167,7 +186,7 @@ export function AITab({ project, refreshProject }: AITabProps) {
           <button
             type="button"
             onClick={() => setMode("debug")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
               mode === "debug" ? "bg-amber-400/15 text-amber-200" : "text-slate-400 hover:text-slate-200"
             }`}
           >
@@ -177,8 +196,9 @@ export function AITab({ project, refreshProject }: AITabProps) {
 
         <button
           type="button"
-          className="rounded-lg p-2 text-slate-500 transition hover:bg-white/5 hover:text-rose-300"
+          className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-white/5 hover:text-rose-300 disabled:opacity-40"
           title="Clear conversation"
+          aria-label="Clear conversation"
           onClick={() => setClearOpen(true)}
           disabled={messages.length === 0}
         >
@@ -188,10 +208,10 @@ export function AITab({ project, refreshProject }: AITabProps) {
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-white/[0.05] bg-white/[0.015] px-4 py-2 text-[11px] text-slate-500">
         <span className="inline-flex items-center gap-1.5">
-          <Zap size={11} className="text-amber-300" />
+          <Zap size={11} className="text-signal-300" />
           {user?.isAdmin ? "Admin — unlimited, no charge" : `${cost} credit${cost === 1 ? "" : "s"} per ${mode === "debug" ? "debug" : "assistant"} reply · free if the AI provider is offline`}
         </span>
-        <span className="hidden sm:inline">•</span>
+        <span className="hidden sm:inline">·</span>
         <span>Patches are syntax-checked and applied automatically · config.js is never touched</span>
       </div>
 

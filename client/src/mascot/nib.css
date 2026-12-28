@@ -1,0 +1,773 @@
+/* Nib — the site mascot. Every animation lives here so prefers-reduced-motion can flatten all of it. */
+
+.nib-root {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  pointer-events: none;
+  font-family: Archivo, "Segoe UI", system-ui, sans-serif;
+}
+
+/* ------------------------------- actor ------------------------------- */
+
+.nib-actor {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 86px;
+  height: 98px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+  will-change: transform;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 0.25s ease, visibility 0.25s ease;
+}
+
+.nib-actor:focus-visible {
+  outline: 2px solid #ff925f;
+  outline-offset: 4px;
+}
+
+@media (max-width: 639px) {
+  .nib-actor {
+    width: 64px;
+    height: 74px;
+    border-radius: 18px;
+  }
+}
+
+.nib-root[data-tour-active="true"] .nib-actor {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.nib-root[data-typing="true"] .nib-actor {
+  opacity: 0.34;
+  pointer-events: none;
+}
+
+.nib-tilt {
+  display: block;
+  width: 100%;
+  height: 100%;
+  will-change: transform;
+}
+
+.nib-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  animation: nib-bob 3.4s ease-in-out infinite;
+}
+
+/* ------------------------------- SVG art ------------------------------- */
+
+.nib-antenna {
+  transform-origin: 60px 22px;
+  transform-box: view-box;
+}
+
+.nib-bulb {
+  animation: nib-bulb 2.8s ease-in-out infinite;
+}
+
+.nib-actor[data-mood="excited"] .nib-bulb {
+  animation: nib-bulb-flash 0.26s ease-in-out infinite alternate;
+}
+
+.nib-actor[data-mood="excited"] .nib-antenna {
+  animation: nib-antenna-wiggle 0.34s ease-in-out infinite alternate;
+}
+
+.nib-actor[data-mood="thinking"] .nib-bulb {
+  animation: nib-bulb-flash 0.8s ease-in-out infinite alternate;
+}
+
+.nib-arm {
+  transform-box: view-box;
+}
+
+.nib-arm-l {
+  transform-origin: 11px 58px;
+}
+
+.nib-arm-r {
+  transform-origin: 109px 58px;
+}
+
+.nib-actor[data-mood="wave"] .nib-arm-r {
+  animation: nib-wave 0.42s ease-in-out infinite alternate;
+}
+
+.nib-actor[data-mood="excited"] .nib-arm-l {
+  animation: nib-cheer-l 0.38s ease-in-out infinite alternate;
+}
+
+.nib-actor[data-mood="excited"] .nib-arm-r {
+  animation: nib-cheer-r 0.38s ease-in-out infinite alternate;
+}
+
+.nib-actor[data-mood="excited"] .nib-svg {
+  animation: nib-jump 0.4s ease-in-out infinite alternate;
+}
+
+.nib-actor[data-mood="happy"] .nib-svg {
+  animation-duration: 1.9s;
+}
+
+/* eyes */
+
+.nib-eyes-open {
+  transform-origin: 60px 51px;
+  transform-box: view-box;
+  animation: nib-blink 5.2s infinite;
+}
+
+.nib-gaze {
+  transform: translate(calc(var(--nib-gx, 0) * 1px), calc(var(--nib-gy, 0) * 1px));
+}
+
+.nib-eyes-happy {
+  display: none;
+}
+
+.nib-actor[data-mood="happy"] .nib-eyes-open,
+.nib-actor[data-mood="excited"] .nib-eyes-open,
+.nib-actor[data-mood="wave"] .nib-eyes-open {
+  display: none;
+}
+
+.nib-actor[data-mood="happy"] .nib-eyes-happy,
+.nib-actor[data-mood="excited"] .nib-eyes-happy,
+.nib-actor[data-mood="wave"] .nib-eyes-happy {
+  display: block;
+}
+
+.nib-actor[data-mood="sad"] .nib-eyes-open {
+  animation: none;
+  transform: translateY(2.5px) scaleY(0.8);
+}
+
+.nib-brow {
+  opacity: 0;
+  transform-box: view-box;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.nib-brow-l {
+  transform-origin: 44px 35px;
+}
+
+.nib-brow-r {
+  transform-origin: 76px 35px;
+}
+
+.nib-actor[data-mood="curious"] .nib-brow,
+.nib-actor[data-mood="thinking"] .nib-brow,
+.nib-actor[data-mood="sad"] .nib-brow {
+  opacity: 1;
+}
+
+.nib-actor[data-mood="sad"] .nib-brow-l {
+  transform: rotate(-16deg) translateY(-1px);
+}
+
+.nib-actor[data-mood="sad"] .nib-brow-r {
+  transform: rotate(16deg) translateY(-1px);
+}
+
+.nib-actor[data-mood="curious"] .nib-brow-l {
+  transform: translateY(-2px);
+}
+
+.nib-actor[data-mood="curious"] .nib-brow-r {
+  transform: translateY(-4px);
+}
+
+.nib-actor[data-mood="thinking"] .nib-brow-r {
+  transform: translateY(-3px);
+}
+
+.nib-tear {
+  opacity: 0;
+}
+
+.nib-actor[data-mood="sad"] .nib-tear {
+  opacity: 1;
+  animation: nib-tear 1.7s ease-in infinite;
+}
+
+/* cheeks */
+
+.nib-cheek {
+  opacity: 0.45;
+  transition: opacity 0.2s ease;
+}
+
+.nib-actor[data-mood="happy"] .nib-cheek,
+.nib-actor[data-mood="excited"] .nib-cheek,
+.nib-actor[data-mood="wave"] .nib-cheek {
+  opacity: 0.8;
+}
+
+/* mouth */
+
+.nib-mouth {
+  display: none;
+}
+
+.nib-actor[data-mood="idle"] .nib-m-idle,
+.nib-actor[data-mood="curious"] .nib-m-curious,
+.nib-actor[data-mood="happy"] .nib-m-happy,
+.nib-actor[data-mood="excited"] .nib-m-excited,
+.nib-actor[data-mood="sad"] .nib-m-sad,
+.nib-actor[data-mood="thinking"] .nib-m-thinking,
+.nib-actor[data-mood="wave"] .nib-m-happy {
+  display: block;
+}
+
+/* sparks */
+
+.nib-spark {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.nib-actor[data-mood="excited"] .nib-spark {
+  animation: nib-spark 0.85s ease-out infinite;
+}
+
+.nib-actor[data-mood="excited"] .nib-spark-2 {
+  animation-delay: 0.2s;
+}
+
+.nib-actor[data-mood="excited"] .nib-spark-3 {
+  animation-delay: 0.4s;
+}
+
+.nib-actor[data-mood="excited"] .nib-spark-4 {
+  animation-delay: 0.6s;
+}
+
+/* ------------------------------- avatar (static export) ------------------------------- */
+
+.nib-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 44px;
+  flex: none;
+}
+
+.nib-avatar .nib-svg,
+.nib-avatar .nib-eyes-open,
+.nib-avatar .nib-bulb,
+.nib-avatar .nib-antenna,
+.nib-avatar .nib-arm,
+.nib-avatar .nib-cheek {
+  animation: none;
+}
+
+.nib-desk-badge {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 106, 42, 0.25);
+  background: rgba(255, 106, 42, 0.08);
+}
+
+.nib-desk-badge .nib-avatar {
+  width: 34px;
+  height: 38px;
+}
+
+/* ------------------------------- more button ------------------------------- */
+
+.nib-more {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  border-radius: 9px;
+  border: 1px solid rgba(244, 241, 234, 0.2);
+  background: #141619;
+  color: #d8d3c8;
+  pointer-events: auto;
+  will-change: transform;
+  transition: opacity 0.2s ease, background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.nib-more:hover,
+.nib-more[aria-expanded="true"] {
+  background: #21252a;
+  color: #f4f1ea;
+  border-color: rgba(255, 146, 95, 0.6);
+}
+
+.nib-more:focus-visible {
+  outline: 2px solid #ff925f;
+  outline-offset: 2px;
+}
+
+.nib-root[data-tour-active="true"] .nib-more,
+.nib-root[data-typing="true"] .nib-more,
+.nib-root[data-following="true"] .nib-more {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ------------------------------- speech bubble ------------------------------- */
+
+.nib-bubble {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  width: min(304px, calc(100vw - 24px));
+  padding: 10px 12px 11px;
+  border-radius: 16px;
+  border: 2px solid #141619;
+  background: #f4f1ea;
+  color: #141619;
+  box-shadow: 0 22px 44px -20px rgba(0, 0, 0, 0.8);
+  pointer-events: none;
+  animation: nib-pop-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: left, top;
+}
+
+.nib-bubble::after {
+  content: "";
+  position: absolute;
+  left: var(--nib-tail-x, 24px);
+  bottom: -8px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  background: #f4f1ea;
+  border-right: 2px solid #141619;
+  border-bottom: 2px solid #141619;
+  transform: rotate(45deg);
+}
+
+.nib-bubble[data-placement="bottom"]::after {
+  bottom: auto;
+  top: -8px;
+  transform: rotate(225deg);
+}
+
+.nib-bubble-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.nib-bubble-name {
+  font-size: 12px;
+  font-weight: 800;
+  color: #a6370d;
+}
+
+.nib-bubble-kind {
+  font-size: 11px;
+  font-weight: 600;
+  color: #5c5852;
+}
+
+.nib-bubble-close {
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-right: -4px;
+  margin-top: -4px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #403d39;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.nib-bubble-close:hover {
+  background: rgba(20, 22, 25, 0.1);
+  color: #141619;
+}
+
+.nib-bubble-close:focus-visible {
+  outline: 2px solid #141619;
+  outline-offset: 1px;
+}
+
+.nib-bubble-text {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  font-weight: 500;
+  color: #141619;
+  text-wrap: pretty;
+}
+
+/* ------------------------------- controls menu ------------------------------- */
+
+.nib-menu {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  width: min(264px, calc(100vw - 24px));
+  padding: 12px;
+  border-radius: 16px;
+  border: 1px solid rgba(244, 241, 234, 0.14);
+  background: #141619;
+  color: #f4f1ea;
+  box-shadow: 0 26px 60px -24px rgba(0, 0, 0, 0.92);
+  pointer-events: auto;
+  animation: nib-pop-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.nib-menu-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 2px 2px 10px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid rgba(244, 241, 234, 0.08);
+}
+
+.nib-menu-head .nib-avatar {
+  width: 30px;
+  height: 34px;
+}
+
+.nib-menu-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #f4f1ea;
+  line-height: 1.2;
+  letter-spacing: 0;
+}
+
+.nib-menu-sub {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: #a09a8e;
+  line-height: 1.3;
+}
+
+.nib-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0 0 4px;
+  padding: 9px 10px;
+  border: 1px solid rgba(255, 106, 42, 0.3);
+  border-radius: 10px;
+  background: rgba(255, 106, 42, 0.1);
+  color: #ffd9c2;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.nib-menu-item:hover {
+  background: rgba(255, 106, 42, 0.18);
+  border-color: rgba(255, 146, 95, 0.6);
+  color: #fff1e8;
+}
+
+.nib-menu-item:focus-visible {
+  outline: 2px solid #ff925f;
+  outline-offset: 2px;
+}
+
+.nib-menu-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 4px;
+  border-top: 1px solid rgba(244, 241, 234, 0.06);
+}
+
+.nib-menu-label {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #ece8e0;
+  line-height: 1.25;
+}
+
+.nib-menu-hint {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: #a09a8e;
+  line-height: 1.3;
+}
+
+.nib-switch {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(244, 241, 234, 0.22);
+  background: rgba(244, 241, 234, 0.08);
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.nib-switch span {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #bab4a8;
+  transition: transform 0.18s ease, background-color 0.18s ease;
+}
+
+.nib-switch.is-on {
+  background: #ff6a2a;
+  border-color: rgba(255, 146, 95, 0.8);
+}
+
+.nib-switch.is-on span {
+  transform: translateX(16px);
+  background: #1a0c05;
+}
+
+.nib-switch:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.nib-switch:focus-visible {
+  outline: 2px solid #ff925f;
+  outline-offset: 2px;
+}
+
+/* ------------------------------- follow chip ------------------------------- */
+
+.nib-follow-chip {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(244, 241, 234, 0.16);
+  background: #141619;
+  color: #ece8e0;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: 0 18px 40px -22px rgba(0, 0, 0, 0.9);
+  pointer-events: auto;
+  animation: nib-pop-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.nib-follow-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #ff6a2a;
+  animation: nib-pulse 1.2s ease-in-out infinite;
+}
+
+.nib-stop {
+  margin: 0;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: #ff6a2a;
+  color: #1a0c05;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background-color 0.18s ease;
+}
+
+.nib-stop:hover {
+  background: #ff925f;
+}
+
+.nib-stop:focus-visible {
+  outline: 2px solid #ffd9c2;
+  outline-offset: 2px;
+}
+
+/* ------------------------------- keyframes ------------------------------- */
+
+@keyframes nib-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes nib-blink {
+  0%,
+  91%,
+  100% {
+    transform: scaleY(1);
+  }
+  94% {
+    transform: scaleY(0.08);
+  }
+  97% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes nib-bulb {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes nib-bulb-flash {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.35;
+  }
+}
+
+@keyframes nib-antenna-wiggle {
+  from {
+    transform: rotate(-8deg);
+  }
+  to {
+    transform: rotate(8deg);
+  }
+}
+
+@keyframes nib-jump {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes nib-cheer-l {
+  from {
+    transform: rotate(105deg);
+  }
+  to {
+    transform: rotate(138deg);
+  }
+}
+
+@keyframes nib-cheer-r {
+  from {
+    transform: rotate(-105deg);
+  }
+  to {
+    transform: rotate(-138deg);
+  }
+}
+
+@keyframes nib-wave {
+  from {
+    transform: rotate(-112deg);
+  }
+  to {
+    transform: rotate(-152deg);
+  }
+}
+
+@keyframes nib-tear {
+  0% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(17px);
+    opacity: 0;
+  }
+}
+
+@keyframes nib-spark {
+  0% {
+    transform: scale(0.3) rotate(0deg);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.15) rotate(40deg) translateY(-5px);
+    opacity: 0;
+  }
+}
+
+@keyframes nib-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes nib-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.8);
+  }
+}
