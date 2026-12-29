@@ -133,11 +133,22 @@ export interface TemplateCommand {
   description: string;
 }
 
+export interface PaymentsInfo {
+  paystackEnabled: boolean;
+  currency: "NGN";
+  nairaPerStar: number;
+  minimumNgn: number;
+  starUsd: number;
+  usdNgn: number;
+}
+
 export interface Template {
   id: string;
   name: string;
   description: string;
   price: number;
+  /** Naira equivalent charged through Paystack (integer naira, ₦100 minimum). 0 means Free. */
+  priceNgn: number;
   category: string;
   tags: string[];
   origin: "telebot" | "github-inspired";
@@ -155,6 +166,7 @@ export interface TemplatesResponse {
   templates: Template[];
   unlocked: string[];
   categories: string[];
+  payments?: PaymentsInfo;
   counts: {
     total: number;
     free: number;
@@ -170,9 +182,11 @@ export interface Entitlement {
   userId: string;
   templateId: string;
   pricePaid: number;
-  method: "stars" | "admin" | "free";
+  method: "stars" | "paystack" | "admin" | "free";
   paymentChargeId?: string | null;
   telegramId?: string | null;
+  amountNgn?: number | null;
+  paystackReference?: string | null;
   createdAt: string;
 }
 
@@ -180,6 +194,8 @@ export interface Purchase {
   token: string;
   templateId: string;
   priceStars: number;
+  method?: "stars" | "paystack";
+  amountNgn?: number | null;
   status: "pending" | "paid" | "cancelled" | "expired";
   createdAt: string;
   expiresAt: string;
@@ -192,6 +208,7 @@ export interface TemplateDetail {
   unlocked: boolean;
   entitlement: Entitlement | null;
   purchase: Purchase | null;
+  payments?: PaymentsInfo;
   expiresInSeconds: number;
 }
 
@@ -201,6 +218,23 @@ export interface CheckoutResponse {
   botUsername: string;
   botUrl: string;
   template: Template;
+}
+
+export interface PaystackCheckoutResponse {
+  purchase: Purchase;
+  authorizationUrl: string;
+  reference: string;
+  template: Template;
+  payments: PaymentsInfo;
+}
+
+export interface PurchaseVerifyResponse {
+  purchase: Purchase;
+  template: Template | null;
+  unlocked: boolean;
+  verified: boolean;
+  message: string;
+  payments?: PaymentsInfo;
 }
 
 export interface DeployResponse {

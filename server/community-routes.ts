@@ -8,14 +8,17 @@ import {
   adminShowcaseView,
   approvedCommunityShowcases,
   communityShowcaseView,
+  completePurchase,
   createPurchase,
   entitlementFor,
   expirePurchases,
+  findPaystackPurchaseByReference,
   findPurchase,
   latestPurchaseFor,
   officialPicks,
   publicPurchase,
   purchaseDeepLink,
+  purchaseMethod,
   removeShowcaseVote,
   showcaseCounts,
   showcaseTargetExists,
@@ -25,6 +28,16 @@ import { config } from "./config";
 import { HttpError } from "./errors";
 import { listProjectFiles } from "./files";
 import {
+  initializePaystackTransaction,
+  koboFor,
+  nairaPriceFor,
+  paymentsInfo,
+  paystackEnabled,
+  safePaystackError,
+  verifyPaystackSignature,
+  verifyPaystackTransaction,
+} from "./paystack";
+import {
   addActivity,
   findUserById,
   publicProject,
@@ -33,6 +46,7 @@ import {
   state,
   type Blueprint,
   type ProjectRecord,
+  type PurchaseRecord,
   type ShowcaseRecord,
 } from "./store";
 import {
@@ -135,6 +149,82 @@ function normalizeBotUsername(value: unknown): string | null {
   return raw;
 }
 
+/* ------------------------------- Paystack settlement ----------------------------- */
+
+interface SettleResult {
+  verified: boolean;
+  unlocked: boolean;
+  message: string;
+}
+
+/**
+ * Confirm a Paystack checkout with Paystack's verify API and grant the template entitlement.
+ * Idempotent: an already-paid purchase returns verified without granting again. Throws HttpError
+ * only when Paystack cannot be reached or rejects the verification call, so webhooks can retry.
+ */
+async function settlePaystackPurchase(purchase: PurchaseRecord): Promise<SettleResult> {
+  const def = findTemplate(purchase.templateId);
+  const owner = findUserById(purchase.userId);
+  if (purchase.status === "paid") {
+    return {
+      verified: true,
+      unlocked: Boolean(owner && def && isTemplateUnlocked(owner, def, state.entitlements)),
+      message: "Payment already verified.",
+    };
+  }
+  if (!def) return { verified: false, unlocked: false, message: "This template is no longer available." };
+  const expectedNgn = purchase.amountNgn ?? nairaPriceFor(purchase.priceStars);
+  const reference = purchase.paystackReference || `tbc-${purchase.token}`;
+  const tx = await verifyPaystackTransaction(reference);
+  const status = String(tx.status || "").toLowerCase();
+  if (status !== "success") {
+    const message =
+      purchase.status === "expired"
+        ? "This checkout expired. Start a new Paystack checkout."
+        : status === "failed" || status === "reversed"
+          ? `Paystack reported this payment as ${status}. Start a new checkout to try again.`
+          : "Payment has not completed yet.";
+    return { verified: false, unlocked: false, message };
+  }
+  if (String(tx.currency || "").toUpperCase() !== "NGN") {
+    console.warn(`[paystack] currency mismatch for purchase ${purchase.token}`);
+    return { verified: false, unlocked: false, message: "Payment currency did not match NGN. Nothing was unlocked." };
+  }
+  if (Number(tx.amount) !== koboFor(expectedNgn)) {
+    console.warn(`[paystack] amount mismatch for purchase ${purchase.token}`);
+    return { verified: false, unlocked: false, message: "Payment amount did not match the template price. Nothing was unlocked." };
+  }
+  if (tx.reference && String(tx.reference) !== reference) {
+    console.warn(`[paystack] reference mismatch for purchase ${purchase.token}`);
+    return { verified: false, unlocked: false, message: "Payment reference did not match this checkout. Nothing was unlocked." };
+  }
+  const meta = tx.metadata && typeof tx.metadata === "object" ? (tx.metadata as Record<string, unknown>) : null;
+  if (meta && meta.purchaseToken !== undefined && String(meta.purchaseToken) !== purchase.token) {
+    console.warn(`[paystack] metadata mismatch for purchase ${purchase.token}`);
+    return { verified: false, unlocked: false, message: "Payment metadata did not match this checkout. Nothing was unlocked." };
+  }
+  const result = completePurchase(purchase, {
+    method: "paystack",
+    chargeId: `paystack:${tx.id ?? reference}`,
+    amountNgn: expectedNgn,
+    paystackReference: reference,
+  });
+  if (result.created) {
+    await addActivity(
+      "account",
+      `Unlocked template "${def.name}" via Paystack (₦${expectedNgn.toLocaleString("en-US")})`,
+      purchase.userId
+    );
+  } else {
+    await saveState();
+  }
+  return {
+    verified: true,
+    unlocked: Boolean(owner && isTemplateUnlocked(owner, def, state.entitlements)),
+    message: result.created ? "Payment verified." : "Payment already verified.",
+  };
+}
+
 /* ------------------------------------ routes ----------------------------------- */
 
 export function createCommunityRouter(): Router {
@@ -172,6 +262,7 @@ export function createCommunityRouter(): Router {
         templates: list,
         unlocked,
         categories,
+        payments: paymentsInfo(),
         counts: {
           total: TEMPLATE_COUNT,
           free: TEMPLATES.filter((def) => def.price <= 0).length,
@@ -199,6 +290,7 @@ export function createCommunityRouter(): Router {
         unlocked,
         entitlement: user ? entitlementFor(user.id, def.id) || null : null,
         purchase: latest ? publicPurchase(latest) : null,
+        payments: paymentsInfo(),
         expiresInSeconds: Math.round(PURCHASE_TTL_MS / 1000),
       });
     })
@@ -214,7 +306,8 @@ export function createCommunityRouter(): Router {
       const def = findTemplate(String(req.params.id || ""));
       if (!def) throw new HttpError(404, "Template not found.");
       if (!isTemplateUnlocked(user, def, state.entitlements)) {
-        throw new HttpError(402, `This template costs ${def.price} Stars. Unlock it with Telegram Stars before deploying.`);
+        const via = paystackEnabled() ? "Telegram Stars or Paystack" : "Telegram Stars";
+        throw new HttpError(402, `This template costs ${def.price} Stars. Unlock it with ${via} before deploying.`);
       }
       const body = req.body || {};
       const defaultName = def.name.length <= 60 ? def.name : def.name.slice(0, 60).trim();
@@ -286,7 +379,7 @@ export function createCommunityRouter(): Router {
       if (def.price <= 0) throw new HttpError(400, "This template is free. Deploy it directly without paying.");
       if (isTemplateUnlocked(user, def, state.entitlements)) throw new HttpError(409, "You already have access to this template.");
       expirePurchases();
-      const existing = latestPurchaseFor(user.id, def.id);
+      const existing = latestPurchaseFor(user.id, def.id, "stars");
       let purchase = existing && existing.status === "pending" ? existing : null;
       let created = false;
       if (!purchase) {
@@ -303,6 +396,139 @@ export function createCommunityRouter(): Router {
         botUrl: config.officialBotUrl,
         template: publicTemplate(def),
       });
+    })
+  );
+
+  router.post(
+    "/templates/:id/paystack/checkout",
+    requireAuth,
+    maintenanceGate,
+    rateLimit("template-paystack-checkout", 30, 10 * 60_000),
+    ah(async (req: AuthedRequest, res) => {
+      const user = req.user!;
+      const def = findTemplate(String(req.params.id || ""));
+      if (!def) throw new HttpError(404, "Template not found.");
+      if (def.price <= 0) throw new HttpError(400, "This template is free. Deploy it directly without paying.");
+      if (isTemplateUnlocked(user, def, state.entitlements)) throw new HttpError(409, "You already have access to this template.");
+      if (!paystackEnabled()) {
+        throw new HttpError(503, "Card and bank payments are not configured yet. Unlock with Telegram Stars instead.");
+      }
+      const amountNgn = nairaPriceFor(def.price);
+      const changed = expirePurchases();
+      const existing = latestPurchaseFor(user.id, def.id, "paystack");
+      if (
+        existing &&
+        existing.status === "pending" &&
+        existing.amountNgn === amountNgn &&
+        existing.paystackAuthorizationUrl &&
+        existing.paystackReference
+      ) {
+        if (changed) await saveState();
+        res.json({
+          purchase: publicPurchase(existing),
+          authorizationUrl: existing.paystackAuthorizationUrl,
+          reference: existing.paystackReference,
+          template: publicTemplate(def),
+          payments: paymentsInfo(),
+        });
+        return;
+      }
+      const purchase = createPurchase(user.id, def.id, def.price, { method: "paystack", amountNgn });
+      const reference = `tbc-${purchase.token}`;
+      const callbackUrl = `${config.websiteUrl}/templates?t=${encodeURIComponent(def.id)}&purchase=${purchase.token}`;
+      try {
+        const initialized = await initializePaystackTransaction({
+          email: user.email,
+          amountNgn,
+          reference,
+          callbackUrl,
+          metadata: {
+            purchaseToken: purchase.token,
+            templateId: def.id,
+            templateName: def.name,
+            userId: user.id,
+            priceStars: def.price,
+            amountNgn,
+          },
+        });
+        purchase.paystackReference = initialized.reference || reference;
+        purchase.paystackAuthorizationUrl = initialized.authorization_url;
+      } catch (error) {
+        const idx = state.purchases.indexOf(purchase);
+        if (idx !== -1) state.purchases.splice(idx, 1);
+        if (error instanceof HttpError) throw error;
+        throw new HttpError(502, `Could not start Paystack checkout. ${safePaystackError((error as any)?.message || error)}`);
+      }
+      await addActivity(
+        "info",
+        `Started Paystack checkout for template "${def.name}" (₦${amountNgn.toLocaleString("en-US")} / ${def.price} Stars)`,
+        user.id
+      );
+      res.status(201).json({
+        purchase: publicPurchase(purchase),
+        authorizationUrl: purchase.paystackAuthorizationUrl,
+        reference: purchase.paystackReference,
+        template: publicTemplate(def),
+        payments: paymentsInfo(),
+      });
+    })
+  );
+
+  router.post(
+    "/purchases/:token/verify",
+    requireAuth,
+    rateLimit("purchase-verify", 40, 5 * 60_000),
+    ah(async (req: AuthedRequest, res) => {
+      const user = req.user!;
+      const purchase = findPurchase(String(req.params.token || ""));
+      if (!purchase || (purchase.userId !== user.id && !user.isAdmin)) throw new HttpError(404, "Purchase not found.");
+      if (purchaseMethod(purchase) !== "paystack") {
+        throw new HttpError(400, "This purchase is not a Paystack checkout. Telegram Stars purchases are confirmed by the official bot.");
+      }
+      const changed = expirePurchases();
+      const result = await settlePaystackPurchase(purchase);
+      if (changed) await saveState();
+      const owner = findUserById(purchase.userId) || user;
+      const def = findTemplate(purchase.templateId);
+      res.json({
+        purchase: publicPurchase(purchase),
+        template: def ? publicTemplate(def) : null,
+        unlocked: def ? isTemplateUnlocked(owner, def, state.entitlements) : false,
+        verified: result.verified,
+        message: result.message,
+        payments: paymentsInfo(),
+      });
+    })
+  );
+
+  router.post(
+    "/paystack/webhook",
+    ah(async (req: AuthedRequest, res) => {
+      if (!paystackEnabled()) throw new HttpError(503, "Paystack is not configured.");
+      const rawBody: Buffer | undefined = (req as any).rawBody;
+      const signature = String(req.headers["x-paystack-signature"] || "");
+      if (!verifyPaystackSignature(rawBody, signature)) {
+        throw new HttpError(401, "Invalid Paystack webhook signature.");
+      }
+      const body = req.body && typeof req.body === "object" ? (req.body as any) : {};
+      const event = String(body.event || "");
+      const data = body.data && typeof body.data === "object" ? (body.data as any) : null;
+      if (event !== "charge.success" || !data) {
+        res.json({ received: true, ignored: true });
+        return;
+      }
+      const reference = String(data.reference || "").trim();
+      const purchase = findPaystackPurchaseByReference(reference);
+      if (!purchase) {
+        res.json({ received: true, ignored: true });
+        return;
+      }
+      if (purchase.status === "paid") {
+        res.json({ received: true, alreadyPaid: true });
+        return;
+      }
+      const result = await settlePaystackPurchase(purchase);
+      res.json({ received: true, verified: result.verified, unlocked: result.unlocked });
     })
   );
 

@@ -4,13 +4,18 @@ import { TEMPLATES, findTemplate, type PublicTemplate, publicTemplate } from "./
 import {
   state,
   type EntitlementRecord,
+  type PurchaseMethod,
   type PurchaseRecord,
   type ShowcaseRecord,
   type UserRecord,
 } from "./store";
 
-/** How long a Telegram Stars checkout stays payable. */
+/** How long a checkout stays payable before the client and bot treat it as expired. */
 export const PURCHASE_TTL_MS = 30 * 60_000;
+
+export function purchaseMethod(purchase: PurchaseRecord): PurchaseMethod {
+  return purchase.method === "paystack" ? "paystack" : "stars";
+}
 
 /* ------------------------------ Stars purchases ------------------------------ */
 
@@ -40,20 +45,30 @@ export function findPurchase(token: string | null | undefined): PurchaseRecord |
   return state.purchases.find((p) => p.token === value);
 }
 
-export function createPurchase(userId: string, templateId: string, priceStars: number): PurchaseRecord {
+export function createPurchase(
+  userId: string,
+  templateId: string,
+  priceStars: number,
+  opts: { method?: PurchaseMethod; amountNgn?: number | null } = {}
+): PurchaseRecord {
   expirePurchases();
   let token = randomBytes(12).toString("hex");
   while (state.purchases.some((p) => p.token === token)) token = randomBytes(12).toString("hex");
+  const method: PurchaseMethod = opts.method === "paystack" ? "paystack" : "stars";
   const purchase: PurchaseRecord = {
     token,
     userId,
     templateId,
     priceStars,
+    method,
     status: "pending",
     createdAt: new Date().toISOString(),
     paidAt: null,
     paymentChargeId: null,
     telegramId: null,
+    amountNgn: method === "paystack" ? Math.max(0, Math.round(Number(opts.amountNgn) || 0)) : null,
+    paystackReference: null,
+    paystackAuthorizationUrl: null,
   };
   state.purchases.push(purchase);
   if (state.purchases.length > 2000) state.purchases.splice(0, state.purchases.length - 2000);
@@ -64,6 +79,8 @@ export interface PublicPurchase {
   token: string;
   templateId: string;
   priceStars: number;
+  method: PurchaseMethod;
+  amountNgn: number | null;
   status: PurchaseRecord["status"];
   createdAt: string;
   expiresAt: string;
@@ -76,6 +93,8 @@ export function publicPurchase(purchase: PurchaseRecord): PublicPurchase {
     token: purchase.token,
     templateId: purchase.templateId,
     priceStars: purchase.priceStars,
+    method: purchaseMethod(purchase),
+    amountNgn: purchase.method === "paystack" ? purchase.amountNgn ?? null : null,
     status: purchase.status,
     createdAt: purchase.createdAt,
     expiresAt: expiresAtFor(purchase),
@@ -92,12 +111,20 @@ export function templateLink(templateId: string): string {
   return `${config.websiteUrl}/templates?t=${encodeURIComponent(templateId)}`;
 }
 
-export function latestPurchaseFor(userId: string, templateId: string): PurchaseRecord | undefined {
+export function latestPurchaseFor(userId: string, templateId: string, method?: PurchaseMethod): PurchaseRecord | undefined {
   for (let i = state.purchases.length - 1; i >= 0; i -= 1) {
     const p = state.purchases[i];
-    if (p.userId === userId && p.templateId === templateId) return p;
+    if (p.userId !== userId || p.templateId !== templateId) continue;
+    if (method && purchaseMethod(p) !== method) continue;
+    return p;
   }
   return undefined;
+}
+
+export function findPaystackPurchaseByReference(reference: string | null | undefined): PurchaseRecord | undefined {
+  const value = String(reference || "").trim();
+  if (!value) return undefined;
+  return state.purchases.find((p) => purchaseMethod(p) === "paystack" && p.paystackReference === value);
 }
 
 export function entitlementFor(userId: string, templateId: string): EntitlementRecord | undefined {
@@ -106,18 +133,32 @@ export function entitlementFor(userId: string, templateId: string): EntitlementR
 
 /**
  * Mark a purchase paid and grant the template entitlement. Idempotent: a repeated
- * Telegram successful_payment delivery never grants the template twice.
+ * Telegram successful_payment delivery or Paystack webhook/verify never grants the template twice.
  */
 export function completePurchase(
   purchase: PurchaseRecord,
-  opts: { telegramId: string; chargeId: string }
+  opts: {
+    method?: PurchaseMethod;
+    telegramId?: string | null;
+    chargeId: string;
+    amountNgn?: number | null;
+    paystackReference?: string | null;
+  }
 ): { entitlement: EntitlementRecord; created: boolean; alreadyPaid: boolean } {
   const now = new Date().toISOString();
+  const explicitMethod = purchase.method ?? opts.method;
+  const method: PurchaseMethod = explicitMethod === "paystack" ? "paystack" : "stars";
   const alreadyPaid = purchase.status === "paid";
   purchase.status = "paid";
+  purchase.method = method;
   purchase.paidAt = purchase.paidAt || now;
   purchase.paymentChargeId = purchase.paymentChargeId || opts.chargeId;
-  purchase.telegramId = purchase.telegramId || opts.telegramId;
+  if (method === "paystack") {
+    purchase.amountNgn = purchase.amountNgn ?? opts.amountNgn ?? null;
+    purchase.paystackReference = purchase.paystackReference || opts.paystackReference || null;
+  } else {
+    purchase.telegramId = purchase.telegramId || opts.telegramId || null;
+  }
   let entitlement = entitlementFor(purchase.userId, purchase.templateId);
   let created = false;
   if (!entitlement) {
@@ -126,9 +167,11 @@ export function completePurchase(
       userId: purchase.userId,
       templateId: purchase.templateId,
       pricePaid: purchase.priceStars,
-      method: "stars",
+      method,
       paymentChargeId: purchase.paymentChargeId,
-      telegramId: purchase.telegramId,
+      telegramId: method === "stars" ? purchase.telegramId || opts.telegramId || null : null,
+      amountNgn: method === "paystack" ? purchase.amountNgn ?? opts.amountNgn ?? null : null,
+      paystackReference: method === "paystack" ? purchase.paystackReference ?? opts.paystackReference ?? null : null,
       createdAt: now,
     };
     state.entitlements.push(entitlement);

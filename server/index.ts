@@ -17,7 +17,15 @@ async function main(): Promise<void> {
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", 1);
-  app.use(express.json({ limit: "1mb" }));
+  app.use(
+    express.json({
+      limit: "1mb",
+      // Keep the exact bytes so the Paystack webhook can verify x-paystack-signature.
+      verify: (req, _res, buf) => {
+        (req as any).rawBody = Buffer.from(buf);
+      },
+    })
+  );
 
   app.use((req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");

@@ -65,14 +65,20 @@ export interface ProjectRecord {
   templateName?: string | null;
 }
 
+export type PurchaseMethod = "stars" | "paystack";
+
 export interface EntitlementRecord {
   id: string;
   userId: string;
   templateId: string;
+  /** Stars value of the template when it was unlocked. */
   pricePaid: number;
-  method: "stars" | "admin" | "free";
+  method: "stars" | "paystack" | "admin" | "free";
   paymentChargeId?: string | null;
   telegramId?: string | null;
+  /** Naira charged on Paystack unlocks (integer naira). */
+  amountNgn?: number | null;
+  paystackReference?: string | null;
   createdAt: string;
 }
 
@@ -81,11 +87,17 @@ export interface PurchaseRecord {
   userId: string;
   templateId: string;
   priceStars: number;
+  /** Older records have no method and are Telegram Stars checkouts. */
+  method?: PurchaseMethod;
   status: "pending" | "paid" | "cancelled" | "expired";
   createdAt: string;
   paidAt?: string | null;
   paymentChargeId?: string | null;
   telegramId?: string | null;
+  /** Paystack checkouts only: integer naira charged and Paystack's transaction reference. */
+  amountNgn?: number | null;
+  paystackReference?: string | null;
+  paystackAuthorizationUrl?: string | null;
 }
 
 export interface ShowcaseRecord {

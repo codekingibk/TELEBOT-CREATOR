@@ -8,6 +8,7 @@ import {
   completePurchase,
   findPurchase,
   isPurchaseExpired,
+  purchaseMethod,
   templateLink,
 } from "./community";
 import { config } from "./config";
@@ -708,6 +709,13 @@ async function startPurchaseFlow(ctx: any, rawToken: string): Promise<void> {
     await ctx.reply("The template for this checkout is no longer available. Nothing was charged.");
     return;
   }
+  if (purchaseMethod(purchase) !== "stars") {
+    await ctx.reply(
+      `This checkout was started for card or bank payment on the website, not Telegram Stars.\n\nOpen "${def.name}" on the website to finish it or start a Telegram Stars checkout: ${templateLink(def.id)}`,
+      websiteButton()
+    );
+    return;
+  }
   if (purchase.status === "paid") {
     await ctx.reply(
       `This template is already unlocked on your TeleBot Creator account.\n\nOpen "${def.name}" to deploy it: ${templateLink(def.id)}`,
@@ -992,6 +1000,10 @@ function launchOfficialBot(): void {
           await ctx.answerPreCheckoutQuery(false, "This template is no longer available.");
           return;
         }
+        if (purchaseMethod(purchase) !== "stars") {
+          await ctx.answerPreCheckoutQuery(false, "This checkout is for card or bank payment on the website, not Telegram Stars.");
+          return;
+        }
         if (purchase.status === "paid") {
           await ctx.answerPreCheckoutQuery(false, "This template is already unlocked for this purchase.");
           return;
@@ -1028,6 +1040,11 @@ function launchOfficialBot(): void {
       const def = findTemplate(purchase.templateId);
       if (!def) {
         await ctx.reply("Payment received, but this template is no longer in the catalogue. The TeleBot Creator team can review the order.");
+        return;
+      }
+      if (purchaseMethod(purchase) !== "stars") {
+        console.warn("[official-bot] ignoring Telegram Stars payment for a Paystack checkout");
+        await ctx.reply("Payment received, but this order was started for card or bank payment on the website. The TeleBot Creator team will review this order.");
         return;
       }
       if (payment.currency !== "XTR" || Number(payment.total_amount) !== purchase.priceStars) {

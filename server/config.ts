@@ -34,6 +34,13 @@ export const config = {
   aiModel: (process.env.AI_MODEL || "openai").trim(),
   aiApiKey: (process.env.AI_API_KEY || "").trim(),
   aiPlanner: (process.env.AI_PLANNER || "on").trim().toLowerCase() !== "off",
+  // Paystack (server-only secret). Naira template prices are Stars × nairaPerStar, floored at paystackMinNgn
+  // because Paystack rejects bank transfers under ₦100. 1 Star = $0.0141 on Telegram Web/Fragment;
+  // $0.0141 × ₦1,396.69/$ (29 Dec 2026) = ₦19.69, rounded up to ₦20.
+  paystackSecretKey: (process.env.PAYSTACK_SECRET_KEY || "").trim(),
+  paystackApiBase: (process.env.PAYSTACK_API_BASE || "https://api.paystack.co").trim().replace(/\/+$/, ""),
+  paystackNairaPerStar: Math.max(1, Math.round(Number(process.env.PAYSTACK_NAIRA_PER_STAR || 20))),
+  paystackMinNgn: Math.max(100, Math.round(Number(process.env.PAYSTACK_MIN_NGN || 100))),
 };
 
 export const DEFAULT_SETTINGS = {

@@ -13,6 +13,7 @@ import { extraBTemplates } from "./batch-extra-b.js";
 import { gameTemplates } from "./batch-games.js";
 import { mediaTemplates } from "./batch-media.js";
 import { utilityTemplates } from "./batch-utility.js";
+import { nairaPriceFor } from "../paystack";
 
 export type { BuiltTemplateFiles, TemplateCommand, TemplateDef };
 export { buildTemplateFiles };
@@ -144,6 +145,8 @@ export interface PublicTemplate {
   description: string;
   /** Price in Telegram Stars. 0 means Free. */
   price: number;
+  /** Naira equivalent charged through Paystack (integer naira, ₦100 minimum). 0 means Free. */
+  priceNgn: number;
   category: string;
   tags: string[];
   origin: "telebot" | "github-inspired";
@@ -167,6 +170,7 @@ export function publicTemplate(def: TemplateDef): PublicTemplate {
     name: def.name,
     description: def.description,
     price: def.price,
+    priceNgn: nairaPriceFor(def.price),
     category: def.category,
     tags: def.tags,
     origin: def.origin,

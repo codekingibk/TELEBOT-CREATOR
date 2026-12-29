@@ -5,6 +5,7 @@ import {
   Check,
   CheckCircle2,
   Code2,
+  CreditCard,
   ExternalLink,
   Search,
   Send,
@@ -22,7 +23,9 @@ import {
   errorMessage,
   type CheckoutResponse,
   type DeployResponse,
+  type PaystackCheckoutResponse,
   type Purchase,
+  type PurchaseVerifyResponse,
   type Template,
   type TemplateDetail,
   type TemplatesResponse,
@@ -30,6 +33,10 @@ import {
 
 function priceLabel(price: number): string {
   return price <= 0 ? "Free" : `${price} Stars`;
+}
+
+function nairaLabel(amount: number): string {
+  return `₦${Math.max(0, Math.round(amount)).toLocaleString("en-US")}`;
 }
 
 function priceChipClass(price: number): string {
@@ -65,6 +72,11 @@ export function TemplatesPage() {
   const [checkout, setCheckout] = useState<CheckoutResponse | null>(null);
   const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [checkoutError, setCheckoutError] = useState("");
+  const [paystackBusy, setPaystackBusy] = useState(false);
+  const [returnCheck, setReturnCheck] = useState<{ state: "idle" | "checking" | "failed" | "paid"; message?: string }>({
+    state: "idle",
+  });
+  const [verifyTick, setVerifyTick] = useState(0);
 
   const [deployName, setDeployName] = useState("");
   const [deployToken, setDeployToken] = useState("");
@@ -76,6 +88,7 @@ export function TemplatesPage() {
   const detailRef = useRef<HTMLElement>(null);
 
   const requestedId = useMemo(() => new URLSearchParams(search).get("t"), [search]);
+  const returnToken = useMemo(() => new URLSearchParams(search).get("purchase"), [search]);
 
   /* ---------------------------------- list ---------------------------------- */
 
@@ -159,6 +172,8 @@ export function TemplatesPage() {
     setCheckout(null);
     setCheckoutError("");
     setCheckoutBusy(false);
+    setPaystackBusy(false);
+    setReturnCheck({ state: "idle" });
     setDeployError("");
     setDeployed(null);
     setDeployToken("");
@@ -167,10 +182,56 @@ export function TemplatesPage() {
 
   useEffect(() => {
     setCheckout(null);
+    setPaystackBusy(false);
+    setReturnCheck({ state: "idle" });
     setDeployError("");
     setDeployed(null);
     setDeployToken("");
   }, [user?.id]);
+
+  // Returning from a Paystack tab or bfcache restore: re-enable the Paystack button.
+  useEffect(() => {
+    const onPageShow = () => setPaystackBusy(false);
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, []);
+
+  const stripPaystackParams = useCallback(() => {
+    const params = new URLSearchParams(window.location.search);
+    params.delete("purchase");
+    params.delete("trxref");
+    params.delete("reference");
+    const next = params.toString();
+    setLocation(`/templates${next ? `?${next}` : ""}`, { replace: true });
+  }, [setLocation]);
+
+  // Paystack sends the buyer back with ?t=<id>&purchase=<token>&trxref=…&reference=…; confirm server-side.
+  useEffect(() => {
+    if (!returnToken || !user?.id) return;
+    let cancelled = false;
+    setReturnCheck({ state: "checking" });
+    api<PurchaseVerifyResponse>(`/purchases/${encodeURIComponent(returnToken)}/verify`, { method: "POST" })
+      .then((result) => {
+        if (cancelled) return;
+        if (result.verified || result.unlocked) {
+          setReturnCheck({ state: "paid", message: result.message });
+          push(`${result.template?.name || "Template"} unlocked. You can deploy it now.`, "success");
+          setDetailTick((value) => value + 1);
+          setListTick((value) => value + 1);
+          stripPaystackParams();
+        } else {
+          setReturnCheck({ state: "failed", message: result.message || "Payment has not completed yet." });
+          setDetailTick((value) => value + 1);
+        }
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setReturnCheck({ state: "failed", message: errorMessage(err) });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [returnToken, user?.id, verifyTick, push, stripPaystackParams]);
 
   /* ------------------------------ checkout polling ------------------------------ */
 
@@ -240,6 +301,28 @@ export function TemplatesPage() {
     }
   };
 
+  const startPaystackCheckout = async () => {
+    if (!detail || paystackBusy) return;
+    setPaystackBusy(true);
+    setCheckoutError("");
+    try {
+      const result = await api<PaystackCheckoutResponse>(`/templates/${encodeURIComponent(detail.template.id)}/paystack/checkout`, {
+        method: "POST",
+      });
+      window.location.assign(result.authorizationUrl);
+    } catch (err) {
+      setCheckoutError(errorMessage(err));
+      setPaystackBusy(false);
+      setDetailTick((value) => value + 1);
+      setListTick((value) => value + 1);
+    }
+  };
+
+  const dismissReturnCheck = () => {
+    setReturnCheck({ state: "idle" });
+    if (returnToken) stripPaystackParams();
+  };
+
   const submitDeploy = async (event: FormEvent) => {
     event.preventDefault();
     if (!detail || !user || deploying) return;
@@ -266,8 +349,10 @@ export function TemplatesPage() {
   const retryDetail = useCallback(() => setDetailTick((value) => value + 1), []);
 
   const counts = data?.counts;
-  const shownTemplate = detail?.template || selectedSummary;
   const unlockedNow = detail ? detail.unlocked : Boolean(selectedSummary && unlocked.has(selectedSummary.id));
+  const paystackOn = Boolean(detail?.payments?.paystackEnabled && detail.template.price > 0);
+  const priceNgn = detail?.template.priceNgn ?? 0;
+  const nairaPerStar = detail?.payments?.nairaPerStar ?? data?.payments?.nairaPerStar ?? 20;
 
   return (
     <PublicShell>
@@ -280,7 +365,8 @@ export function TemplatesPage() {
         </h1>
         <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-400">
           Every template writes a complete Node.js bot with real commands, then installs and runs on the same runner as your
-          generated bots. Free templates deploy with no credits. Paid templates unlock once with Telegram Stars and stay yours.
+          generated bots. Free templates deploy with no credits. Paid templates unlock once with Telegram Stars
+          {data?.payments?.paystackEnabled ? " or Paystack in Naira" : ""} and stay yours.
         </p>
         {counts && (
           <p className="mt-4 font-mono text-xs text-slate-500">
@@ -474,7 +560,11 @@ export function TemplatesPage() {
                       {priceLabel(detail.template.price)}
                     </p>
                     <p className="mt-0.5 text-[11px] text-slate-500">
-                      {detail.template.price <= 0 ? "No credits, no Stars" : "One-time unlock via Telegram Stars"}
+                      {detail.template.price <= 0
+                        ? "No credits, no Stars"
+                        : paystackOn
+                          ? `One-time unlock · ${nairaLabel(priceNgn)} with Paystack`
+                          : "One-time unlock via Telegram Stars"}
                     </p>
                   </div>
                 </div>
@@ -558,6 +648,25 @@ export function TemplatesPage() {
 
                 {/* Action zone */}
                 <div className="rounded-xl border border-signal-400/20 bg-signal-400/[0.04] p-4 sm:p-5">
+                  {returnCheck.state === "checking" && (
+                    <div className="mb-4 flex items-center gap-2 text-sm text-sand-200" role="status">
+                      <Spinner size={14} /> Confirming your Paystack payment…
+                    </div>
+                  )}
+                  {returnCheck.state === "failed" && (
+                    <div className="mb-4 rounded-lg border border-amber-400/30 bg-amber-400/[0.06] p-3" role="alert">
+                      <p className="text-sm font-medium text-amber-100">We could not confirm your Paystack payment yet.</p>
+                      <p className="mt-1 text-xs leading-relaxed text-amber-100/80">{returnCheck.message}</p>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <button type="button" className="btn-ghost btn-sm" onClick={() => setVerifyTick((value) => value + 1)}>
+                          Check payment status again
+                        </button>
+                        <button type="button" className="btn-ghost btn-sm" onClick={dismissReturnCheck}>
+                          Dismiss
+                        </button>
+                      </div>
+                    </div>
+                  )}
                   {deployed ? (
                     <div>
                       <div className="flex items-start gap-2.5">
@@ -680,9 +789,15 @@ export function TemplatesPage() {
                         Unlock for {priceLabel(detail.template.price)}
                       </h3>
                       <p className="mt-1 text-sm leading-relaxed text-slate-400">
-                        Sign in, then pay once with Telegram Stars inside @{`Telebot_officialBot`}. The unlock is tied to your account
-                        and never expires.
+                        Sign in, then pay once with Telegram Stars inside @{`Telebot_officialBot`}
+                        {paystackOn ? ` or ${nairaLabel(priceNgn)} by card or bank transfer through Paystack` : ""}. The unlock is
+                        tied to your account and never expires.
                       </p>
+                      {returnToken && (
+                        <p className="mt-2 text-xs leading-relaxed text-sand-200">
+                          Sign in with the account that started this Paystack checkout to confirm your payment.
+                        </p>
+                      )}
                       <div className="mt-4 flex flex-wrap gap-2">
                         <Link href="/login" className="btn-primary btn-sm">
                           Sign in to unlock
@@ -751,10 +866,11 @@ export function TemplatesPage() {
                         Unlock for {priceLabel(detail.template.price)}
                       </h3>
                       <p className="mt-1 text-sm leading-relaxed text-slate-400">
-                        Pay once with Telegram Stars in @Telebot_officialBot. The invoice is created for your account and unlocks this
-                        template on every device, with no credits charged when you deploy.
+                        {paystackOn
+                          ? `Pay once with Telegram Stars in @Telebot_officialBot or ${nairaLabel(priceNgn)} by card or bank transfer through Paystack. The unlock is tied to your account on every device, with no credits charged when you deploy.`
+                          : "Pay once with Telegram Stars in @Telebot_officialBot. The invoice is created for your account and unlocks this template on every device, with no credits charged when you deploy."}
                       </p>
-                      {detail.purchase && detail.purchase.status === "pending" && (
+                      {detail.purchase && detail.purchase.status === "pending" && detail.purchase.method !== "paystack" && (
                         <p className="mt-2 text-xs leading-relaxed text-sand-200">
                           You have a pending checkout started at{" "}
                           {new Date(detail.purchase.createdAt).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })} —
@@ -762,20 +878,61 @@ export function TemplatesPage() {
                         </p>
                       )}
                       {checkoutError && <ErrorAlert message={checkoutError} className="mt-3" />}
-                      <button type="button" className="btn-primary btn-sm mt-4" onClick={startCheckout} disabled={checkoutBusy}>
-                        {checkoutBusy ? (
-                          <>
-                            <Spinner size={13} /> Creating invoice…
-                          </>
-                        ) : (
-                          <>
-                            <Star size={13} aria-hidden="true" /> Unlock for {detail.template.price} Stars
-                          </>
-                        )}
-                      </button>
-                      <p className="mt-2.5 text-[11px] leading-relaxed text-slate-500">
-                        Telegram processes the payment. TeleBot Creator never sees your card or payment credentials.
-                      </p>
+                      {paystackOn && priceNgn > 0 ? (
+                        <>
+                          <div className="mt-4 flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              className="btn-primary btn-sm"
+                              onClick={startPaystackCheckout}
+                              disabled={paystackBusy}
+                            >
+                              {paystackBusy ? (
+                                <>
+                                  <Spinner size={13} /> Opening Paystack…
+                                </>
+                              ) : (
+                                <>
+                                  <CreditCard size={13} aria-hidden="true" /> Pay {nairaLabel(priceNgn)} with Paystack
+                                </>
+                              )}
+                            </button>
+                            <button type="button" className="btn-ghost btn-sm" onClick={startCheckout} disabled={checkoutBusy}>
+                              {checkoutBusy ? (
+                                <>
+                                  <Spinner size={13} /> Creating invoice…
+                                </>
+                              ) : (
+                                <>
+                                  <Star size={13} aria-hidden="true" /> Unlock for {detail.template.price} Stars
+                                </>
+                              )}
+                            </button>
+                          </div>
+                          <p className="mt-2.5 text-[11px] leading-relaxed text-slate-500">
+                            {nairaLabel(priceNgn)} is the Naira equivalent of {detail.template.price} Stars ({nairaLabel(nairaPerStar)} per
+                            Star). Paystack handles card, bank transfer and USSD payments — TeleBot Creator never sees your card
+                            details. Telegram Stars still works if you prefer to pay inside Telegram.
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <button type="button" className="btn-primary btn-sm mt-4" onClick={startCheckout} disabled={checkoutBusy}>
+                            {checkoutBusy ? (
+                              <>
+                                <Spinner size={13} /> Creating invoice…
+                              </>
+                            ) : (
+                              <>
+                                <Star size={13} aria-hidden="true" /> Unlock for {detail.template.price} Stars
+                              </>
+                            )}
+                          </button>
+                          <p className="mt-2.5 text-[11px] leading-relaxed text-slate-500">
+                            Telegram processes the payment. TeleBot Creator never sees your card or payment credentials.
+                          </p>
+                        </>
+                      )}
                     </div>
                   )}
                 </div>

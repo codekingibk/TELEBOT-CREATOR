@@ -64,6 +64,18 @@ const SECTIONS: { title: string; body: ReactNode }[] = [
           your numeric Telegram user ID, so we can grant and restore your unlock. Checkout links expire after 30 minutes.
         </p>
         <p className="mt-3">
+          Paid templates can also be unlocked in Naira through{" "}
+          <a href="https://paystack.com" target="_blank" rel="noreferrer" className="font-medium text-signal-300 hover:text-signal-200">
+            Paystack
+          </a>
+          . When you choose Paystack we send your email address, the template ID and the Naira amount to Paystack to start the
+          payment, and Paystack handles your card, bank transfer or USSD details — TeleBot Creator never sees or stores your full
+          card number or bank credentials. We store a purchase token, the template ID, the Naira amount, Paystack&apos;s
+          transaction reference, payment status and timestamps, and we confirm every payment with Paystack&apos;s verification API
+          before unlocking the template. Paystack&apos;s own handling of your payment data is governed by Paystack&apos;s privacy
+          policy.
+        </p>
+        <p className="mt-3">
           Showcases: when you submit a bot or template to the community showcase we store the title, description, category,
           tags, the links you provide (bot username, repository, website, template choice), your username and account ID,
           review status, moderator notes and vote counts. Approved submissions, including the public author name and links you
