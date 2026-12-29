@@ -46,7 +46,34 @@ const SECTIONS: { title: string; body: ReactNode }[] = [
     ),
   },
   {
-    title: "3. The official Telegram bot and account linking",
+    title: "3. Templates, Telegram Stars purchases and showcases",
+    body: (
+      <>
+        <p>
+          Template deployments: when you deploy a template we store the resulting project exactly like a generated bot — its
+          files, bot token (server-side only, injected at runtime as <span className={mono}>BOT_TOKEN</span>), owner ID and
+          chosen name. The template catalogue is public; your deployed projects are visible only to you.
+        </p>
+        <p className="mt-3">
+          Paid templates are unlocked with Telegram Stars through{" "}
+          <a href="https://t.me/Telebot_officialBot" target="_blank" rel="noreferrer" className="font-medium text-signal-300 hover:text-signal-200">
+            @Telebot_officialBot
+          </a>
+          . Telegram processes the payment; we never receive card details or payment credentials. We store a purchase token,
+          the template ID, the price in Stars, purchase status and timestamps, and after payment Telegram&apos;s charge ID and
+          your numeric Telegram user ID, so we can grant and restore your unlock. Checkout links expire after 30 minutes.
+        </p>
+        <p className="mt-3">
+          Showcases: when you submit a bot or template to the community showcase we store the title, description, category,
+          tags, the links you provide (bot username, repository, website, template choice), your username and account ID,
+          review status, moderator notes and vote counts. Approved submissions, including the public author name and links you
+          supplied, are shown publicly. Votes are stored as your account ID against the showcase so you can remove them.
+        </p>
+      </>
+    ),
+  },
+  {
+    title: "4. The official Telegram bot and account linking",
     body: (
       <>
         <p>
@@ -75,7 +102,7 @@ const SECTIONS: { title: string; body: ReactNode }[] = [
     ),
   },
   {
-    title: "4. Emoji replies and generated bots",
+    title: "5. Emoji replies and generated bots",
     body: (
       <>
         <p>
@@ -94,7 +121,7 @@ const SECTIONS: { title: string; body: ReactNode }[] = [
     ),
   },
   {
-    title: "5. Analytics",
+    title: "6. Analytics",
     body: (
       <>
         <p>
@@ -111,7 +138,7 @@ const SECTIONS: { title: string; body: ReactNode }[] = [
     ),
   },
   {
-    title: "6. AI processing",
+    title: "7. AI processing",
     body: (
       <p>
         When you use the bot planner, the AI assistant or debug mode, your prompt, relevant project file contents and
@@ -122,7 +149,7 @@ const SECTIONS: { title: string; body: ReactNode }[] = [
     ),
   },
   {
-    title: "7. Cookies and sessions",
+    title: "8. Cookies and sessions",
     body: (
       <p>
         We use a single strictly necessary, HTTP-only session cookie to keep you signed in. We do not use advertising
@@ -132,7 +159,7 @@ const SECTIONS: { title: string; body: ReactNode }[] = [
     ),
   },
   {
-    title: "8. Storage, retention and security",
+    title: "9. Storage, retention and security",
     body: (
       <p>
         State is stored in a PostgreSQL database (Neon) with a local file fallback for development. Running bot processes
@@ -143,7 +170,7 @@ const SECTIONS: { title: string; body: ReactNode }[] = [
     ),
   },
   {
-    title: "9. Your choices",
+    title: "10. Your choices",
     body: (
       <p>
         You can access and update your account details, delete projects, change emoji replies, unlink Telegram, clear AI
@@ -156,7 +183,7 @@ const SECTIONS: { title: string; body: ReactNode }[] = [
     ),
   },
   {
-    title: "10. Changes to this policy",
+    title: "11. Changes to this policy",
     body: (
       <p>
         We may update this policy as the service evolves. Material changes will be reflected on this page with a new
@@ -182,7 +209,7 @@ export function PrivacyPage() {
           <ShieldCheck size={13} aria-hidden="true" /> Privacy policy
         </span>
         <h1 className="mt-3 font-display text-3xl font-bold tracking-[-0.03em] text-white md:text-4xl">Privacy Policy</h1>
-        <p className="mt-2 text-sm text-slate-500">Last updated: December 26, 2026</p>
+        <p className="mt-2 text-sm text-slate-500">Last updated: December 29, 2026</p>
         <p className="mt-6 text-[15px] leading-relaxed text-slate-300">
           TeleBot Creator (“we”, “us”) is a tool for generating, running and managing Telegram bots, on the web and through our
           official Telegram bot. This policy explains what we collect, why, and the choices you have. We designed the service

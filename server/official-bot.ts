@@ -4,6 +4,12 @@ import { message } from "telegraf/filters";
 import { chatCompletion, TRANSPORT_ENCODING_NOTE } from "./ai";
 import { CAPABILITIES, verifyBotToken } from "./agent";
 import { createBotProject, validateBotName, validateBotOwnerId, validateBotToken } from "./builder";
+import {
+  completePurchase,
+  findPurchase,
+  isPurchaseExpired,
+  templateLink,
+} from "./community";
 import { config } from "./config";
 import { HttpError } from "./errors";
 import {
@@ -23,8 +29,10 @@ import {
   publicUser,
   saveState,
   state,
+  type PurchaseRecord,
   type UserRecord,
 } from "./store";
+import { findTemplate, publicTemplate, publicTemplates, templateCategories, type TemplateDef } from "./templates/index";
 
 interface OfficialStatus {
   enabled: boolean;
@@ -222,6 +230,8 @@ const HELP_TEXT = [
   "/unlink - disconnect your website account",
   "/projects - list your bots and their status",
   "/credits - check your credit balance",
+  "/templates - browse ready-made bot templates (Free or Telegram Stars)",
+  "/template <id> - inspect one template, its commands and price",
   "",
   "Other commands:",
   "/start - welcome and quick links",
@@ -256,6 +266,7 @@ async function askOfficialAi(prompt: string): Promise<string> {
           "You are the official assistant for TeleBot Creator, a website that turns natural-language ideas into running Telegram bots. " +
           `Website: ${config.websiteUrl}. Features: dashboard, project generation (package.json, config.js, index.js, commands.js), file manager, live terminal, AI assistant with applyable patches, credits and admin controls. ` +
           "Users can also build bots directly inside this Telegram bot after linking their website account: send /link CODE with a one-time code from the website dashboard, then /build to create a bot step by step (description, name, BotFather token, owner ID, emojis on/off). /projects lists their bots and /credits shows their balance. " +
+          "The website also has 67 ready-made templates (free or unlocked with Telegram Stars) and community showcases. In chat, /templates lists templates and /template ID shows one. Paid templates are unlocked with Telegram Stars through a checkout started on the website, which sends a buy_ deep link back to this bot. " +
           `Pricing: generation ${settings.generationCost} credits, chat ${settings.chatCost}, debug ${settings.debugCost}; new accounts get ${settings.signupCredits} credits. ` +
           "Supported bot capabilities: " + CAPABILITIES.map((c) => c.label).join(", ") + ". " +
           "Answer helpfully and concisely in plain text (max 900 characters). If asked for your Telegram ID or user ID, tell them to use /id. " +
@@ -568,6 +579,161 @@ async function projectsReply(ctx: any): Promise<void> {
   await ctx.reply(lines.join("\n"), { reply_markup: { inline_keyboard: buttons } } as any);
 }
 
+/* --------------------------- templates + Stars checkout -------------------------- */
+
+function priceLabel(price: number): string {
+  return price > 0 ? `${price} Stars` : "Free";
+}
+
+async function replyChunks(ctx: any, text: string, extra: Record<string, unknown> = {}): Promise<void> {
+  const parts: string[] = [];
+  let chunk = "";
+  for (const line of text.split("\n")) {
+    const next = chunk ? `${chunk}\n${line}` : line;
+    if (next.length > 3800 && chunk) {
+      parts.push(chunk);
+      chunk = line;
+    } else {
+      chunk = next;
+    }
+  }
+  if (chunk) parts.push(chunk);
+  for (let i = 0; i < parts.length; i += 1) {
+    await ctx.reply(parts[i], i === parts.length - 1 ? extra : {});
+  }
+}
+
+async function templatesReply(ctx: any, rawQuery: string): Promise<void> {
+  const query = rawQuery.trim().toLowerCase();
+  let list = publicTemplates();
+  let heading = `TeleBot Creator templates (${list.length})`;
+  if (query) {
+    const category = templateCategories().find((c) => c.toLowerCase() === query);
+    if (category) {
+      list = list.filter((t) => t.category === category);
+      heading = `Templates in ${category} (${list.length})`;
+    } else {
+      list = list.filter((t) =>
+        [t.id, t.name, t.description, t.category, ...t.tags].join(" ").toLowerCase().includes(query)
+      );
+      heading = `Templates matching "${rawQuery.trim()}" (${list.length})`;
+    }
+  }
+  if (!list.length) {
+    await ctx.reply(
+      `No templates matched "${rawQuery.trim()}". Send /templates with no text for the full catalogue, or browse ${config.websiteUrl}/templates`,
+      websiteButton()
+    );
+    return;
+  }
+  const lines = [
+    heading,
+    "Free templates deploy at no cost; paid templates unlock with Telegram Stars.",
+    "",
+    ...list.map((t) => `• ${t.name} — ${priceLabel(t.price)} — /template ${t.id}`),
+    "",
+    `Browse, unlock and deploy on the website: ${config.websiteUrl}/templates`,
+  ];
+  await replyChunks(ctx, lines.join("\n"), websiteButton());
+}
+
+async function templateDetailReply(ctx: any, rawId: string): Promise<void> {
+  const id = rawId.trim().toLowerCase();
+  if (!id) {
+    await ctx.reply("Send a template id after the command, for example: /template weather-bot\n\nSend /templates to see every template and its id.");
+    return;
+  }
+  const def = findTemplate(id);
+  if (!def) {
+    await ctx.reply(`Template "${id}" was not found. Send /templates to see every template and its id.`);
+    return;
+  }
+  const t = publicTemplate(def);
+  const commands = t.commands.map((c) => `/${c.command} — ${c.description}`).join("\n");
+  const dependencies = t.dependencies.length ? t.dependencies.join(", ") : "Telegraf only (installed automatically)";
+  const lines = [
+    t.name,
+    `${t.originBadge} · ${t.category} · ${priceLabel(t.price)}`,
+    "",
+    t.description,
+    "",
+    `How it works: ${t.howItWorks}`,
+    "",
+    "Commands:",
+    commands,
+    "",
+    `Needs: BotFather token and your numeric Telegram user ID. Dependencies: ${dependencies}.`,
+    "",
+    t.price > 0
+      ? `Unlock with Telegram Stars and deploy on the website: ${templateLink(t.id)}`
+      : `Deploy free on the website: ${templateLink(t.id)}`,
+  ];
+  const markup = {
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: t.price > 0 ? `Pay ${t.price} Stars on the website` : "Deploy free on the website", url: templateLink(t.id) }],
+        [{ text: "All templates", url: `${config.websiteUrl}/templates` }],
+      ],
+    },
+  };
+  await replyChunks(ctx, lines.join("\n"), markup);
+}
+
+async function sendTemplateInvoice(ctx: any, purchase: PurchaseRecord, def: TemplateDef): Promise<void> {
+  const title = `Unlock ${def.name}`.slice(0, 32);
+  const invoice = {
+    title,
+    description: `${def.description.slice(0, 180)}\n\nUnlocks permanently on your TeleBot Creator account.`.slice(0, 255),
+    payload: purchase.token,
+    provider_token: "",
+    currency: "XTR",
+    prices: [{ label: title.slice(0, 32), amount: purchase.priceStars }],
+    start_parameter: `buy_${purchase.token}`.slice(0, 64),
+  };
+  await ctx.telegram.sendInvoice(ctx.chat.id, invoice);
+}
+
+async function startPurchaseFlow(ctx: any, rawToken: string): Promise<void> {
+  const token = String(rawToken || "").trim();
+  const purchase = findPurchase(token);
+  if (!purchase) {
+    await ctx.reply(
+      `This checkout link is invalid or has been replaced. Open ${config.websiteUrl}/templates and press Unlock to start a fresh Telegram Stars checkout.`,
+      websiteButton()
+    );
+    return;
+  }
+  const def = findTemplate(purchase.templateId);
+  if (!def) {
+    await ctx.reply("The template for this checkout is no longer available. Nothing was charged.");
+    return;
+  }
+  if (purchase.status === "paid") {
+    await ctx.reply(
+      `This template is already unlocked on your TeleBot Creator account.\n\nOpen "${def.name}" to deploy it: ${templateLink(def.id)}`,
+      websiteButton()
+    );
+    return;
+  }
+  if (purchase.status !== "pending") {
+    await ctx.reply(
+      `This checkout is ${purchase.status}. Open the template page and press Unlock to start a new checkout: ${templateLink(def.id)}`,
+      websiteButton()
+    );
+    return;
+  }
+  if (isPurchaseExpired(purchase)) {
+    purchase.status = "expired";
+    await saveState();
+    await ctx.reply(
+      `This checkout expired after 30 minutes. Nothing was charged. Start a fresh checkout here: ${templateLink(def.id)}`,
+      websiteButton()
+    );
+    return;
+  }
+  await sendTemplateInvoice(ctx, purchase, def);
+}
+
 export function startOfficialBot(): void {
   if (!config.telegramBotToken) {
     console.log("[official-bot] TELEGRAM_BOT_TOKEN is not set - official bot disabled.");
@@ -597,6 +763,10 @@ function launchOfficialBot(): void {
     bot.start(async (ctx) => {
       const name = ctx.from?.first_name || "there";
       const payload = String((ctx as any).startPayload || (ctx as any).payload || "").trim();
+      if (/^buy_/i.test(payload)) {
+        await startPurchaseFlow(ctx, payload.slice(4));
+        return;
+      }
       if (/^link[_\s-]/i.test(payload)) {
         const linked = await consumeLinkCode(payload, ctx.from!.id, ctx.from?.username);
         if (linked) {
@@ -621,8 +791,9 @@ function launchOfficialBot(): void {
         "🔗 /link CODE — connect your TeleBot Creator website account (one-time code from the dashboard)",
         "📋 /projects — list your bots and their status",
         "⚡ /credits — check your balance",
+        "🧩 /templates — browse 67 ready-made bot templates (Free or Telegram Stars)",
         "",
-        `Prefer the website? Describe a bot idea there and TeleBot Creator generates working files, installs dependencies, runs it and lets you edit everything live: ${config.websiteUrl}`,
+        `Prefer the website? Describe a bot idea or deploy a template there — TeleBot Creator generates working files, installs dependencies, runs it and lets you edit everything live: ${config.websiteUrl}`,
         "",
         "Use /help to see what I can do here.",
         "you can also use our services on telegram via @Telebot_officialBot",
@@ -708,6 +879,16 @@ function launchOfficialBot(): void {
       await projectsReply(ctx);
     });
 
+    bot.command("templates", async (ctx) => {
+      const query = String((ctx as any).payload || "").trim();
+      await templatesReply(ctx, query);
+    });
+
+    bot.command("template", async (ctx) => {
+      const id = String((ctx as any).payload || "").trim();
+      await templateDetailReply(ctx, id);
+    });
+
     bot.command("credits", async (ctx) => {
       const user = linkedUser(ctx.from?.id);
       if (!user) {
@@ -790,6 +971,99 @@ function launchOfficialBot(): void {
       await handleBuildStartAction(ctx, match[1]);
     });
 
+    bot.on("pre_checkout_query", async (ctx: any) => {
+      const query = ctx.preCheckoutQuery;
+      try {
+        if (!query) {
+          await ctx.answerPreCheckoutQuery(false, "No checkout data received.");
+          return;
+        }
+        if (query.currency !== "XTR") {
+          await ctx.answerPreCheckoutQuery(false, "This invoice must be paid in Telegram Stars.");
+          return;
+        }
+        const purchase = findPurchase(query.invoice_payload);
+        if (!purchase) {
+          await ctx.answerPreCheckoutQuery(false, "This checkout is no longer valid. Start a new one on the website.");
+          return;
+        }
+        const def = findTemplate(purchase.templateId);
+        if (!def) {
+          await ctx.answerPreCheckoutQuery(false, "This template is no longer available.");
+          return;
+        }
+        if (purchase.status === "paid") {
+          await ctx.answerPreCheckoutQuery(false, "This template is already unlocked for this purchase.");
+          return;
+        }
+        if (purchase.status !== "pending" || isPurchaseExpired(purchase)) {
+          if (purchase.status === "pending") {
+            purchase.status = "expired";
+            await saveState();
+          }
+          await ctx.answerPreCheckoutQuery(false, "This checkout has expired. Start a new one on the website.");
+          return;
+        }
+        if (Number(query.total_amount) !== purchase.priceStars) {
+          await ctx.answerPreCheckoutQuery(false, "The invoice total does not match this template's price.");
+          return;
+        }
+        await ctx.answerPreCheckoutQuery(true);
+      } catch (error: any) {
+        console.error("[official-bot] pre-checkout failed:", safeErrorMessage(error));
+        await ctx.answerPreCheckoutQuery(false, "Could not verify this checkout. Please try again.").catch(() => {});
+      }
+    });
+
+    bot.on(message("successful_payment"), async (ctx: any) => {
+      const payment = ctx.message?.successful_payment;
+      if (!payment) return;
+      const purchase = findPurchase(payment.invoice_payload);
+      if (!purchase) {
+        await ctx.reply(
+          "Payment received, but this checkout could not be matched to a TeleBot Creator order. Keep your Telegram payment receipt and contact support from the website."
+        );
+        return;
+      }
+      const def = findTemplate(purchase.templateId);
+      if (!def) {
+        await ctx.reply("Payment received, but this template is no longer in the catalogue. The TeleBot Creator team can review the order.");
+        return;
+      }
+      if (payment.currency !== "XTR" || Number(payment.total_amount) !== purchase.priceStars) {
+        console.warn("[official-bot] Stars payment mismatch for a template order");
+        await ctx.reply("Payment received but it did not match the expected Stars amount. The TeleBot Creator team will review this order.");
+        return;
+      }
+      const result = completePurchase(purchase, {
+        telegramId: String(ctx.from?.id || ""),
+        chargeId: String(payment.telegram_payment_charge_id || ""),
+      });
+      if (!result.alreadyPaid || result.created) {
+        await addActivity(
+          "account",
+          `Unlocked template "${def.name}" with ${purchase.priceStars} Telegram Stars`,
+          purchase.userId,
+          null,
+          false
+        );
+        await saveState();
+      }
+      const linked = linkedUser(ctx.from?.id);
+      const lines = [
+        `✅ Payment received — "${def.name}" is unlocked!`,
+        `Paid: ${purchase.priceStars} Telegram Stars`,
+        "",
+        "Your TeleBot Creator account now owns this template. Open it on the website to enter your BotFather token and owner ID, then install and run it:",
+        templateLink(def.id),
+        "",
+        linked
+          ? `Linked account: ${linked.username}`
+          : "Return to the template page on the website — the unlock is already attached to the account that started this checkout.",
+      ];
+      await ctx.reply(lines.join("\n"), websiteButton());
+    });
+
     bot.on(message("text"), async (ctx) => {
       const text = (ctx.message.text || "").trim();
       if (!text) return;
@@ -840,6 +1114,8 @@ function launchOfficialBot(): void {
       { command: "link", description: "Link your website account with a code" },
       { command: "projects", description: "List your bots and status" },
       { command: "credits", description: "Check your credit balance" },
+      { command: "templates", description: "Browse ready-made bot templates" },
+      { command: "template", description: "Inspect one template by id" },
       { command: "id", description: "Get your Telegram user ID" },
       { command: "tools", description: "What TeleBot Creator can build" },
       { command: "status", description: "Service status and pricing" },

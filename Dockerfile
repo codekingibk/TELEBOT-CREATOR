@@ -16,7 +16,12 @@ ENV NODE_ENV=production
 ENV PORT=5000
 
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
+# ffmpeg/ffprobe power the media templates (voice, audio, video, Shazam fingerprinting).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/* \
+    && npm ci --omit=dev --no-audit --no-fund \
+    && npm cache clean --force
 
 COPY --from=build /app/dist ./dist
 

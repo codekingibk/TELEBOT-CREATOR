@@ -6,12 +6,14 @@ import {
   Compass,
   FolderCode,
   LayoutDashboard,
+  LayoutGrid,
   LogOut,
   Menu,
   MessageSquareText,
   PlusCircle,
   Send,
   ShieldCheck,
+  Trophy,
   Wrench,
   X,
 } from "lucide-react";
@@ -25,6 +27,8 @@ const NAV = [
   { href: "/app/new", label: "New Bot", icon: PlusCircle, exact: false },
   { href: "/app/projects", label: "Projects", icon: FolderCode, exact: false },
   { href: "/app/assistant", label: "AI Assistant", icon: MessageSquareText, exact: false },
+  { href: "/templates", label: "Templates", icon: LayoutGrid, exact: false },
+  { href: "/showcases", label: "Showcases", icon: Trophy, exact: false },
 ];
 
 function NavItems({ onNavigate }: { onNavigate?: () => void }) {
@@ -164,7 +168,7 @@ export function Shell({ children }: { children: ReactNode }) {
       )}
 
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-white/[0.06] bg-ink-900 px-4 py-5 md:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col overflow-y-auto border-r border-white/[0.06] bg-ink-900 px-4 py-5 md:flex">
         <div className="px-1.5">
           <Logo />
         </div>

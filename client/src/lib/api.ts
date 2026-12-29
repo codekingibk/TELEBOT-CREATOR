@@ -95,6 +95,8 @@ export interface Project {
   tokenHint: string;
   fileCount: number;
   alive: boolean;
+  templateId?: string | null;
+  templateName?: string | null;
 }
 
 export interface ProjectDetail extends Project {
@@ -124,6 +126,173 @@ export interface Activity {
   type: string;
   message: string;
   createdAt: string;
+}
+
+export interface TemplateCommand {
+  command: string;
+  description: string;
+}
+
+export interface Template {
+  id: string;
+  name: string;
+  description: string;
+  price: number;
+  category: string;
+  tags: string[];
+  origin: "telebot" | "github-inspired";
+  sourceUrl: string | null;
+  sourceNote: string;
+  howItWorks: string;
+  featured: boolean;
+  commands: TemplateCommand[];
+  dependencies: string[];
+  needs: string[];
+  originBadge: string;
+}
+
+export interface TemplatesResponse {
+  templates: Template[];
+  unlocked: string[];
+  categories: string[];
+  counts: {
+    total: number;
+    free: number;
+    paid: number;
+    featured: number;
+    shown: number;
+    byCategory: Record<string, number>;
+  };
+}
+
+export interface Entitlement {
+  id: string;
+  userId: string;
+  templateId: string;
+  pricePaid: number;
+  method: "stars" | "admin" | "free";
+  paymentChargeId?: string | null;
+  telegramId?: string | null;
+  createdAt: string;
+}
+
+export interface Purchase {
+  token: string;
+  templateId: string;
+  priceStars: number;
+  status: "pending" | "paid" | "cancelled" | "expired";
+  createdAt: string;
+  expiresAt: string;
+  paidAt: string | null;
+  telegramId: string | null;
+}
+
+export interface TemplateDetail {
+  template: Template;
+  unlocked: boolean;
+  entitlement: Entitlement | null;
+  purchase: Purchase | null;
+  expiresInSeconds: number;
+}
+
+export interface CheckoutResponse {
+  purchase: Purchase;
+  deepLink: string;
+  botUsername: string;
+  botUrl: string;
+  template: Template;
+}
+
+export interface DeployResponse {
+  project: Project & { files: FileEntry[] };
+  template: Template;
+  warning: string | null;
+  user: User;
+}
+
+export type ShowcaseKind = "bot" | "template";
+export type ShowcaseStatus = "pending" | "approved" | "rejected";
+
+export interface ShowcaseItem {
+  id: string;
+  kind: ShowcaseKind;
+  official: boolean;
+  name: string;
+  description: string;
+  category: string;
+  tags: string[];
+  authorName: string;
+  authorId: string | null;
+  botUsername: string | null;
+  templateId: string | null;
+  templateName: string | null;
+  repoUrl: string | null;
+  websiteUrl: string | null;
+  sourceNote: string | null;
+  price: number | null;
+  featured: boolean;
+  votes: number;
+  voted: boolean;
+  createdAt: string | null;
+  approvedAt: string | null;
+}
+
+export interface ShowcaseCounts {
+  pending: number;
+  approved: number;
+  rejected: number;
+  total: number;
+  officialPicks: number;
+  totalVotes: number;
+}
+
+export interface ShowcasesResponse {
+  official: ShowcaseItem[];
+  community: ShowcaseItem[];
+  categories: string[];
+  counts: ShowcaseCounts;
+}
+
+export interface MyShowcase extends ShowcaseItem {
+  status: ShowcaseStatus;
+  moderationNote: string | null;
+  updatedAt: string;
+}
+
+export interface MyShowcasesResponse {
+  showcases: MyShowcase[];
+  counts: { pending: number; approved: number; rejected: number };
+}
+
+export interface AdminShowcase {
+  id: string;
+  kind: ShowcaseKind;
+  name: string;
+  description: string;
+  category: string;
+  tags: string[];
+  authorId: string;
+  authorName: string;
+  authorUsername: string | null;
+  authorEmail: string | null;
+  botUsername: string | null;
+  templateId: string | null;
+  templateName: string | null;
+  projectId: string | null;
+  repoUrl: string | null;
+  websiteUrl: string | null;
+  status: ShowcaseStatus;
+  featured: boolean;
+  votes: number;
+  createdAt: string;
+  updatedAt: string;
+  approvedAt: string | null;
+  moderationNote: string | null;
+}
+
+export interface AdminShowcasesResponse {
+  showcases: AdminShowcase[];
+  counts: ShowcaseCounts;
 }
 
 export interface AdminOverview {

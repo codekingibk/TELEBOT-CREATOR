@@ -18,6 +18,7 @@ import {
   setSessionCookie,
   type AuthedRequest,
 } from "./auth";
+import { createCommunityRouter } from "./community-routes";
 import { config } from "./config";
 import { HttpError } from "./errors";
 import {
@@ -961,6 +962,8 @@ export function createApiRouter(): Router {
       res.json({ settings: publicSettings(), raw: { ...settings } });
     })
   );
+
+  router.use(createCommunityRouter());
 
   return router;
 }

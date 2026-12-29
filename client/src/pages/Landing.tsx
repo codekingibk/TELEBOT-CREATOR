@@ -265,18 +265,24 @@ export function LandingPage() {
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-3 px-5">
           <Logo />
           <nav className="ml-4 hidden items-center gap-1 lg:flex" aria-label="Landing sections">
-            <a href="#workbench" className="rounded-lg px-3 py-2 text-sm text-slate-400 transition-colors hover:text-white">
+            <a href="#workbench" className="hidden rounded-lg px-3 py-2 text-sm text-slate-400 transition-colors hover:text-white xl:block">
               How it works
             </a>
-            <a href="#workspace" className="rounded-lg px-3 py-2 text-sm text-slate-400 transition-colors hover:text-white">
+            <a href="#workspace" className="hidden rounded-lg px-3 py-2 text-sm text-slate-400 transition-colors hover:text-white xl:block">
               Workspace
             </a>
-            <a href="#capabilities" className="rounded-lg px-3 py-2 text-sm text-slate-400 transition-colors hover:text-white">
+            <a href="#capabilities" className="hidden rounded-lg px-3 py-2 text-sm text-slate-400 transition-colors hover:text-white xl:block">
               Capabilities
             </a>
             <a href="#credits" className="rounded-lg px-3 py-2 text-sm text-slate-400 transition-colors hover:text-white">
               Credits
             </a>
+            <Link href="/templates" className="rounded-lg px-3 py-2 text-sm text-slate-400 transition-colors hover:text-white">
+              Templates
+            </Link>
+            <Link href="/showcases" className="rounded-lg px-3 py-2 text-sm text-slate-400 transition-colors hover:text-white">
+              Showcases
+            </Link>
           </nav>
           <div className="ml-auto flex items-center gap-2">
             <button
@@ -725,7 +731,60 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* 8 — Closing CTA on the brand field */}
+        {/* 8 — Templates and community showcases */}
+        <section id="templates" className="border-t border-white/[0.06] px-5 py-20 sm:py-24">
+          <div className="mx-auto max-w-6xl">
+            <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+              <div className="max-w-2xl">
+                <p className="eyebrow">Templates and showcases</p>
+                <h2 className="mt-3 font-display text-3xl font-bold leading-[1.06] tracking-[-0.03em] text-white sm:text-[40px]">
+                  Start from a working bot, not a blank page.
+                </h2>
+                <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-400">
+                  Pick from 67 working templates — 48 TeleBot originals and 19 GitHub-inspired builds — and deploy one in a few
+                  clicks. Free templates cost nothing; paid ones unlock once with Telegram Stars. Then see what other builders
+                  shipped in the community showcase.
+                </p>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-3">
+                <Link href="/templates" className="btn-primary px-4 py-2.5 text-sm">
+                  Browse templates <ArrowRight size={15} />
+                </Link>
+                <Link href="/showcases" className="btn-ghost px-4 py-2.5 text-sm">
+                  See showcases
+                </Link>
+              </div>
+            </div>
+            <dl className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {[
+                ["67", "working templates"],
+                ["36", "free to deploy"],
+                ["31", "unlock with Stars"],
+                ["22", "staff-picked showcases"],
+              ].map(([value, label]) => (
+                <div key={label} className="panel-soft flex flex-col px-4 py-3.5">
+                  <dt className="order-2 mt-0.5 text-xs leading-relaxed text-slate-400">{label}</dt>
+                  <dd className="order-1 font-mono text-2xl font-semibold text-white">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-4 text-xs leading-relaxed text-slate-500">
+              Every template writes a complete project (package.json, config.js, index.js, kit.js, commands.js, README.md), is
+              syntax-checked, and runs on the same Node.js runner. Unlock paid templates inside{" "}
+              <a
+                href={officialUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="font-medium text-signal-300 transition-colors hover:text-signal-200"
+              >
+                @Telebot_officialBot
+              </a>{" "}
+              with Telegram Stars.
+            </p>
+          </div>
+        </section>
+
+        {/* 9 — Closing CTA on the brand field */}
         <section className="border-t border-white/[0.08] bg-[#24130b] px-5 py-20 sm:py-24">
           <div className="mx-auto grid max-w-6xl grid-cols-1 items-end gap-8 lg:grid-cols-[1fr_auto]">
             <div className="min-w-0">
@@ -775,6 +834,12 @@ export function LandingPage() {
               <a href="#credits" className="transition-colors hover:text-white">
                 Credits
               </a>
+              <Link href="/templates" className="transition-colors hover:text-white">
+                Templates
+              </Link>
+              <Link href="/showcases" className="transition-colors hover:text-white">
+                Showcases
+              </Link>
               <Link href="/privacy" className="inline-flex items-center gap-1.5 transition-colors hover:text-white">
                 <Link2 size={13} aria-hidden="true" /> Privacy policy
               </Link>

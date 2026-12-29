@@ -19,6 +19,8 @@ import { PrivacyPage } from "./pages/Privacy";
 import { ProjectWorkspacePage } from "./pages/ProjectWorkspace";
 import { ProjectsPage } from "./pages/Projects";
 import { RegisterPage } from "./pages/Register";
+import { ShowcasesPage } from "./pages/Showcases";
+import { TemplatesPage } from "./pages/Templates";
 
 function FullPageLoader() {
   return (
@@ -46,6 +48,8 @@ export default function App() {
           <Route path="/login" component={LoginPage} />
           <Route path="/register" component={RegisterPage} />
           <Route path="/privacy" component={PrivacyPage} />
+          <Route path="/templates" component={TemplatesPage} />
+          <Route path="/showcases" component={ShowcasesPage} />
 
           <Route path="/app">
             <Protected>

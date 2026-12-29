@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "wouter";
 import {
   Activity,
+  CheckCircle2,
   Cpu,
   Database,
   ExternalLink,
@@ -12,8 +13,11 @@ import {
   Send,
   Settings2,
   ShieldCheck,
+  Star,
   Trash2,
+  Trophy,
   Users,
+  XCircle,
   Zap,
 } from "lucide-react";
 import { ActivityList } from "../components/ActivityList";
@@ -21,11 +25,28 @@ import { ConfirmModal, ErrorAlert, Modal, PageHeader, Spinner, StatusBadge, Togg
 import { CountUp } from "../components/reactbits";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
-import { api, errorMessage, type AdminOverview, type Settings, type User } from "../lib/api";
+import {
+  api,
+  errorMessage,
+  type AdminOverview,
+  type AdminShowcase,
+  type AdminShowcasesResponse,
+  type Settings,
+  type ShowcaseCounts,
+  type ShowcaseStatus,
+  type User,
+} from "../lib/api";
 import { formatDate, formatUptime, timeAgo } from "../lib/format";
 import { nibReact } from "../mascot/bus";
 
-type AdminTab = "users" | "settings" | "activity" | "projects";
+type AdminTab = "users" | "settings" | "activity" | "projects" | "showcases";
+type ShowcaseFilter = "all" | ShowcaseStatus;
+
+const SHOWCASE_STATUS_STYLE: Record<ShowcaseStatus, { label: string; classes: string }> = {
+  pending: { label: "Pending", classes: "border-amber-400/30 bg-amber-400/[0.08] text-amber-200" },
+  approved: { label: "Approved", classes: "border-signal-400/30 bg-signal-400/[0.08] text-signal-200" },
+  rejected: { label: "Rejected", classes: "border-rose-500/30 bg-rose-500/[0.08] text-rose-200" },
+};
 
 interface EditState {
   id: string;
@@ -59,6 +80,16 @@ export function AdminPage() {
   const [form, setForm] = useState<Settings | null>(null);
   const [savingSettings, setSavingSettings] = useState(false);
 
+  const [showcases, setShowcases] = useState<AdminShowcase[]>([]);
+  const [showcaseCounts, setShowcaseCounts] = useState<ShowcaseCounts | null>(null);
+  const [showcasesLoading, setShowcasesLoading] = useState(true);
+  const [showcaseError, setShowcaseError] = useState("");
+  const [showcaseFilter, setShowcaseFilter] = useState<ShowcaseFilter>("all");
+  const [showcaseBusy, setShowcaseBusy] = useState<string | null>(null);
+  const [showcaseNotes, setShowcaseNotes] = useState<Record<string, string>>({});
+  const [deleteShowcaseTarget, setDeleteShowcaseTarget] = useState<AdminShowcase | null>(null);
+  const [deleteShowcaseBusy, setDeleteShowcaseBusy] = useState(false);
+
   const load = useCallback(async (quiet = false) => {
     if (!quiet) setLoading(true);
     setError("");
@@ -77,6 +108,67 @@ export function AdminPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const loadShowcases = useCallback(async (filter: ShowcaseFilter = "all") => {
+    setShowcasesLoading(true);
+    setShowcaseError("");
+    try {
+      const data = await api<AdminShowcasesResponse>(`/admin/showcases?status=${filter}`);
+      setShowcases(data.showcases);
+      setShowcaseCounts(data.counts);
+      setShowcaseNotes(Object.fromEntries(data.showcases.map((item) => [item.id, item.moderationNote || ""])));
+    } catch (err) {
+      setShowcaseError(errorMessage(err));
+    } finally {
+      setShowcasesLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadShowcases("all");
+  }, [loadShowcases]);
+
+  useEffect(() => {
+    if (tab === "showcases") void loadShowcases(showcaseFilter);
+  }, [tab, showcaseFilter, loadShowcases]);
+
+  const moderateShowcase = async (item: AdminShowcase, patch: Record<string, unknown>, successMessage: string) => {
+    setShowcaseBusy(item.id);
+    try {
+      const data = await api<{ showcase: AdminShowcase; counts: ShowcaseCounts }>(`/admin/showcases/${item.id}`, {
+        method: "PATCH",
+        json: patch,
+      });
+      setShowcaseCounts(data.counts);
+      push(successMessage, "success");
+      await loadShowcases(showcaseFilter);
+      await load(true);
+      return true;
+    } catch (err) {
+      push(errorMessage(err), "error");
+      return false;
+    } finally {
+      setShowcaseBusy(null);
+    }
+  };
+
+  const deleteShowcase = async () => {
+    if (!deleteShowcaseTarget) return;
+    const target = deleteShowcaseTarget;
+    setDeleteShowcaseBusy(true);
+    try {
+      const data = await api<{ ok: boolean; counts: ShowcaseCounts }>(`/admin/showcases/${target.id}`, { method: "DELETE" });
+      setShowcaseCounts(data.counts);
+      push(`Deleted showcase "${target.name}" and its votes.`, "success");
+      setDeleteShowcaseTarget(null);
+      await loadShowcases(showcaseFilter);
+      await load(true);
+    } catch (err) {
+      push(errorMessage(err), "error");
+    } finally {
+      setDeleteShowcaseBusy(false);
+    }
+  };
 
   const patchUser = async (id: string, body: Record<string, unknown>, successMessage: string) => {
     setRowBusy(id);
@@ -318,6 +410,11 @@ export function AdminPage() {
             { id: "settings", label: "Platform settings", icon: Settings2 },
             { id: "activity", label: "Activity", icon: Activity },
             { id: "projects", label: `Projects (${stats.projects})`, icon: FolderCode },
+            {
+              id: "showcases",
+              label: showcaseCounts && showcaseCounts.pending > 0 ? `Showcases (${showcaseCounts.pending} pending)` : "Showcases",
+              icon: Trophy,
+            },
           ] as { id: AdminTab; label: string; icon: typeof Users }[]
         ).map((item) => {
           const Icon = item.icon;
@@ -720,6 +817,248 @@ export function AdminPage() {
             </div>
           </>
         )}
+
+        {tab === "showcases" && (
+          <div className="space-y-4">
+            <div className="panel p-5">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                  <h2 className="flex items-center gap-2 font-display text-base font-semibold text-white">
+                    <Trophy size={16} className="text-signal-300" aria-hidden="true" /> Showcase moderation
+                  </h2>
+                  <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-500">
+                    Approve, reject or feature community submissions. Pending items are listed first. Rejecting or un-approving a
+                    showcase removes it from the public grid and clears its featured flag; notes are shown to the author in
+                    &ldquo;Your submissions&rdquo;.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="btn-ghost btn-sm shrink-0 self-start"
+                  onClick={() => void loadShowcases(showcaseFilter)}
+                  disabled={showcasesLoading}
+                >
+                  {showcasesLoading ? <Spinner size={13} /> : <RefreshCw size={13} />} Refresh
+                </button>
+              </div>
+              <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="Filter showcases by status">
+                {(
+                  [
+                    ["all", `All (${showcaseCounts?.total ?? showcases.length})`],
+                    ["pending", `Pending (${showcaseCounts?.pending ?? 0})`],
+                    ["approved", `Approved (${showcaseCounts?.approved ?? 0})`],
+                    ["rejected", `Rejected (${showcaseCounts?.rejected ?? 0})`],
+                  ] as [ShowcaseFilter, string][]
+                ).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setShowcaseFilter(value)}
+                    aria-pressed={showcaseFilter === value}
+                    className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                      showcaseFilter === value
+                        ? "border-signal-400/40 bg-signal-400/[0.1] text-signal-200"
+                        : "border-white/[0.08] bg-white/[0.02] text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {showcaseError && <ErrorAlert message={showcaseError} className="mt-3" />}
+            </div>
+
+            {showcasesLoading && showcases.length === 0 ? (
+              <div className="panel flex items-center justify-center gap-2 p-8 text-sm text-slate-400">
+                <Spinner size={16} /> Loading showcases…
+              </div>
+            ) : showcases.length === 0 ? (
+              <div className="panel px-5 py-10 text-center">
+                <p className="text-sm font-medium text-slate-200">
+                  {showcaseFilter === "all" ? "No community showcases yet." : `No ${showcaseFilter} showcases.`}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">Submissions from the Showcases page land here for review.</p>
+              </div>
+            ) : (
+              <ul className="space-y-3">
+                {showcases.map((item) => {
+                  const busy = showcaseBusy === item.id;
+                  const statusStyle = SHOWCASE_STATUS_STYLE[item.status];
+                  const noteDraft = showcaseNotes[item.id] ?? "";
+                  const noteDirty = noteDraft !== (item.moderationNote || "");
+                  return (
+                    <li key={item.id} className="panel p-4 sm:p-5" data-admin-showcase-id={item.id}>
+                      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="chip !text-[11px]">{item.kind === "bot" ? "Bot" : "Template"}</span>
+                            <span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium ${statusStyle.classes}`}>
+                              {statusStyle.label}
+                            </span>
+                            {item.featured && (
+                              <span className="inline-flex items-center gap-1 rounded-md border border-signal-400/30 bg-signal-400/[0.08] px-2 py-0.5 text-[11px] font-medium text-signal-200">
+                                <Star size={10} aria-hidden="true" /> Featured
+                              </span>
+                            )}
+                            <span className="text-[11px] text-slate-500">{item.category}</span>
+                            <span className="text-[11px] text-slate-500">
+                              · {item.votes} vote{item.votes === 1 ? "" : "s"}
+                            </span>
+                          </div>
+                          <h3 className="mt-2 break-words font-display text-lg font-semibold tracking-[-0.015em] text-white">{item.name}</h3>
+                          <p className="mt-0.5 break-words text-xs text-slate-500">
+                            by @{item.authorUsername || item.authorName}
+                            {item.authorEmail ? ` (${item.authorEmail})` : ""} · submitted {formatDate(item.createdAt)} · updated{" "}
+                            {timeAgo(item.updatedAt)}
+                          </p>
+                          <p className="mt-2 max-w-3xl whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-300">
+                            {item.description}
+                          </p>
+                          {item.tags.length > 0 && (
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {item.tags.map((tag) => (
+                                <span key={tag} className="rounded-md border border-white/[0.07] bg-white/[0.02] px-1.5 py-0.5 font-mono text-[10.5px] text-slate-400">
+                                  #{tag}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 text-xs font-medium">
+                            {item.botUsername && (
+                              <a
+                                href={`https://t.me/${item.botUsername}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 break-all text-signal-300 hover:text-signal-200"
+                              >
+                                <Send size={11} aria-hidden="true" /> @{item.botUsername}
+                              </a>
+                            )}
+                            {item.templateId && (
+                              <Link
+                                href={`/templates?t=${encodeURIComponent(item.templateId)}`}
+                                className="inline-flex items-center gap-1 break-all text-signal-300 hover:text-signal-200"
+                              >
+                                <ExternalLink size={11} aria-hidden="true" /> {item.templateName || item.templateId}
+                              </Link>
+                            )}
+                            {item.repoUrl && (
+                              <a
+                                href={item.repoUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 break-all text-slate-300 hover:text-white"
+                              >
+                                <ExternalLink size={11} aria-hidden="true" /> Repository
+                              </a>
+                            )}
+                            {item.websiteUrl && (
+                              <a
+                                href={item.websiteUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 break-all text-slate-300 hover:text-white"
+                              >
+                                <ExternalLink size={11} aria-hidden="true" /> Website
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="mt-4 grid grid-cols-1 gap-3 border-t border-white/[0.06] pt-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+                        <div className="min-w-0">
+                          <label className="label" htmlFor={`showcase-note-${item.id}`}>
+                            Moderation note (shown to the author, max 300 characters)
+                          </label>
+                          <textarea
+                            id={`showcase-note-${item.id}`}
+                            className="input min-h-[68px] resize-y"
+                            maxLength={300}
+                            placeholder="Optional note for the author…"
+                            value={noteDraft}
+                            onChange={(event) =>
+                              setShowcaseNotes((current) => ({ ...current, [item.id]: event.target.value }))
+                            }
+                          />
+                        </div>
+                        <div className="flex flex-wrap gap-2 lg:justify-end">
+                          <button
+                            type="button"
+                            className="btn-ghost btn-sm"
+                            disabled={busy || !noteDirty}
+                            onClick={() => void moderateShowcase(item, { moderationNote: noteDraft }, `Saved note for "${item.name}".`)}
+                          >
+                            <Save size={13} aria-hidden="true" /> Save note
+                          </button>
+                          {item.status !== "approved" && (
+                            <button
+                              type="button"
+                              className="btn-primary btn-sm"
+                              disabled={busy}
+                              onClick={() => void moderateShowcase(item, { status: "approved" }, `Approved "${item.name}".`)}
+                            >
+                              {busy ? <Spinner size={13} /> : <CheckCircle2 size={13} aria-hidden="true" />} Approve
+                            </button>
+                          )}
+                          {item.status === "approved" && (
+                            <button
+                              type="button"
+                              className="btn-ghost btn-sm"
+                              disabled={busy}
+                              onClick={() =>
+                                void moderateShowcase(
+                                  item,
+                                  { status: "approved", featured: !item.featured },
+                                  item.featured ? `Removed "${item.name}" from featured.` : `Featured "${item.name}".`
+                                )
+                              }
+                            >
+                              {busy ? <Spinner size={13} /> : <Star size={13} aria-hidden="true" />} {item.featured ? "Unfeature" : "Feature"}
+                            </button>
+                          )}
+                          {item.status !== "rejected" ? (
+                            <button
+                              type="button"
+                              className="btn-ghost btn-sm"
+                              disabled={busy}
+                              onClick={() =>
+                                void moderateShowcase(
+                                  item,
+                                  { status: "rejected", featured: false, moderationNote: noteDraft },
+                                  `Rejected "${item.name}".`
+                                )
+                              }
+                            >
+                              {busy ? <Spinner size={13} /> : <XCircle size={13} aria-hidden="true" />} Reject
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn-ghost btn-sm"
+                              disabled={busy}
+                              onClick={() => void moderateShowcase(item, { status: "pending" }, `Reopened "${item.name}" for review.`)}
+                            >
+                              {busy ? <Spinner size={13} /> : <RefreshCw size={13} aria-hidden="true" />} Reopen
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="btn-danger btn-sm"
+                            disabled={busy}
+                            onClick={() => setDeleteShowcaseTarget(item)}
+                          >
+                            <Trash2 size={13} aria-hidden="true" /> Delete
+                          </button>
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        )}
       </div>
 
       <Modal open={Boolean(edit)} title={edit ? `Edit ${edit.username}` : "Edit user"} onClose={() => setEdit(null)}>
@@ -808,6 +1147,22 @@ export function AdminPage() {
           nibReact("happy", "Phew — account spared. Good call.", 6000);
         }}
         busy={deleteBusy}
+      />
+
+      <ConfirmModal
+        open={Boolean(deleteShowcaseTarget)}
+        title={deleteShowcaseTarget ? `Delete showcase "${deleteShowcaseTarget.name}"?` : "Delete showcase"}
+        message={
+          deleteShowcaseTarget
+            ? "This permanently removes the showcase and all of its votes. The author's submission disappears from their list. This cannot be undone."
+            : ""
+        }
+        confirmLabel={deleteShowcaseBusy ? "Deleting…" : "Delete showcase"}
+        onConfirm={() => void deleteShowcase()}
+        onClose={() => {
+          if (!deleteShowcaseBusy) setDeleteShowcaseTarget(null);
+        }}
+        busy={deleteShowcaseBusy}
       />
     </div>
   );

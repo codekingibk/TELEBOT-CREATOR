@@ -61,6 +61,53 @@ export interface ProjectRecord {
   startedAt: string | null;
   lastError: string | null;
   generationCost: number;
+  templateId?: string | null;
+  templateName?: string | null;
+}
+
+export interface EntitlementRecord {
+  id: string;
+  userId: string;
+  templateId: string;
+  pricePaid: number;
+  method: "stars" | "admin" | "free";
+  paymentChargeId?: string | null;
+  telegramId?: string | null;
+  createdAt: string;
+}
+
+export interface PurchaseRecord {
+  token: string;
+  userId: string;
+  templateId: string;
+  priceStars: number;
+  status: "pending" | "paid" | "cancelled" | "expired";
+  createdAt: string;
+  paidAt?: string | null;
+  paymentChargeId?: string | null;
+  telegramId?: string | null;
+}
+
+export interface ShowcaseRecord {
+  id: string;
+  kind: "bot" | "template";
+  name: string;
+  description: string;
+  category: string;
+  tags: string[];
+  authorId: string;
+  authorName: string;
+  botUsername?: string | null;
+  templateId?: string | null;
+  projectId?: string | null;
+  repoUrl?: string | null;
+  websiteUrl?: string | null;
+  status: "pending" | "approved" | "rejected";
+  featured: boolean;
+  createdAt: string;
+  updatedAt: string;
+  approvedAt?: string | null;
+  moderationNote?: string | null;
 }
 
 export type ActivityType =
@@ -126,6 +173,10 @@ export interface AppState {
   activities: ActivityRecord[];
   conversations: ConversationRecord[];
   settings: Settings;
+  entitlements: EntitlementRecord[];
+  purchases: PurchaseRecord[];
+  showcases: ShowcaseRecord[];
+  showcaseVotes: Record<string, string[]>;
 }
 
 const STATE_ID = "main";
@@ -138,6 +189,10 @@ function freshState(): AppState {
     activities: [],
     conversations: [],
     settings: { ...DEFAULT_SETTINGS },
+    entitlements: [],
+    purchases: [],
+    showcases: [],
+    showcaseVotes: {},
   };
 }
 
@@ -157,11 +212,32 @@ function normalizeState(raw: Partial<AppState> | null | undefined): AppState {
           installedAt: p.installedAt || null,
           startedAt: p.startedAt || null,
           lastError: p.lastError || null,
+          templateId: p.templateId || null,
+          templateName: p.templateName || null,
         }))
       : [],
     activities: Array.isArray(raw.activities) ? raw.activities.slice(0, 600) : [],
     conversations: Array.isArray(raw.conversations) ? raw.conversations : [],
     settings: { ...DEFAULT_SETTINGS, ...(raw.settings || {}) },
+    entitlements: Array.isArray(raw.entitlements) ? raw.entitlements : [],
+    purchases: Array.isArray(raw.purchases) ? raw.purchases.slice(-2000) : [],
+    showcases: Array.isArray(raw.showcases)
+      ? raw.showcases.map((s: any) => ({
+          ...s,
+          tags: Array.isArray(s.tags) ? s.tags : [],
+          featured: Boolean(s.featured),
+          status: s.status === "approved" || s.status === "rejected" ? s.status : "pending",
+        }))
+      : [],
+    showcaseVotes:
+      raw.showcaseVotes && typeof raw.showcaseVotes === "object" && !Array.isArray(raw.showcaseVotes)
+        ? Object.fromEntries(
+            Object.entries(raw.showcaseVotes as Record<string, unknown>).map(([key, value]) => [
+              key,
+              Array.isArray(value) ? value.map(String) : [],
+            ])
+          )
+        : {},
   };
 }
 
@@ -228,6 +304,10 @@ function replaceState(next: AppState): void {
   state.activities = next.activities;
   state.conversations = next.conversations;
   state.settings = next.settings;
+  state.entitlements = next.entitlements;
+  state.purchases = next.purchases;
+  state.showcases = next.showcases;
+  state.showcaseVotes = next.showcaseVotes;
 }
 
 async function persistSnapshot(snapshot: string): Promise<void> {
