@@ -205,6 +205,13 @@ export function TemplatesPage() {
     setLocation(`/templates${next ? `?${next}` : ""}`, { replace: true });
   }, [setLocation]);
 
+  // A Paystack checkout that is still pending (e.g. the buyer closed the Paystack tab and came back later).
+  const pendingPaystack =
+    detail && detail.purchase && detail.purchase.status === "pending" && detail.purchase.method === "paystack"
+      ? detail.purchase
+      : null;
+  const pendingPaystackToken = pendingPaystack?.token || "";
+
   // Paystack sends the buyer back with ?t=<id>&purchase=<token>&trxref=…&reference=…; confirm server-side.
   useEffect(() => {
     if (!returnToken || !user?.id) return;
@@ -232,6 +239,28 @@ export function TemplatesPage() {
       cancelled = true;
     };
   }, [returnToken, user?.id, verifyTick, push, stripPaystackParams]);
+
+  // Manual status check for a pending Paystack purchase when there is no ?purchase= token in the URL.
+  const checkPendingPaystack = async () => {
+    if (!pendingPaystackToken || returnCheck.state === "checking") return;
+    setReturnCheck({ state: "checking" });
+    try {
+      const result = await api<PurchaseVerifyResponse>(`/purchases/${encodeURIComponent(pendingPaystackToken)}/verify`, {
+        method: "POST",
+      });
+      if (result.verified || result.unlocked) {
+        setReturnCheck({ state: "paid", message: result.message });
+        push(`${result.template?.name || detail?.template.name || "Template"} unlocked. You can deploy it now.`, "success");
+        setDetailTick((value) => value + 1);
+        setListTick((value) => value + 1);
+      } else {
+        setReturnCheck({ state: "failed", message: result.message || "Payment has not completed yet." });
+        setDetailTick((value) => value + 1);
+      }
+    } catch (err) {
+      setReturnCheck({ state: "failed", message: errorMessage(err) });
+    }
+  };
 
   /* ------------------------------ checkout polling ------------------------------ */
 
@@ -658,9 +687,18 @@ export function TemplatesPage() {
                       <p className="text-sm font-medium text-amber-100">We could not confirm your Paystack payment yet.</p>
                       <p className="mt-1 text-xs leading-relaxed text-amber-100/80">{returnCheck.message}</p>
                       <div className="mt-3 flex flex-wrap gap-2">
-                        <button type="button" className="btn-ghost btn-sm" onClick={() => setVerifyTick((value) => value + 1)}>
-                          Check payment status again
-                        </button>
+                        {(returnToken || pendingPaystackToken) && (
+                          <button
+                            type="button"
+                            className="btn-ghost btn-sm"
+                            onClick={() => {
+                              if (returnToken) setVerifyTick((value) => value + 1);
+                              else void checkPendingPaystack();
+                            }}
+                          >
+                            Check payment status again
+                          </button>
+                        )}
                         <button type="button" className="btn-ghost btn-sm" onClick={dismissReturnCheck}>
                           Dismiss
                         </button>
@@ -877,6 +915,13 @@ export function TemplatesPage() {
                           resuming reuses the same invoice.
                         </p>
                       )}
+                      {paystackOn && pendingPaystack && (
+                        <p className="mt-2 text-xs leading-relaxed text-sand-200">
+                          You have a pending Paystack checkout started at{" "}
+                          {new Date(pendingPaystack.createdAt).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })} —
+                          already paid? Check the payment status to finish unlocking.
+                        </p>
+                      )}
                       {checkoutError && <ErrorAlert message={checkoutError} className="mt-3" />}
                       {paystackOn && priceNgn > 0 ? (
                         <>
@@ -908,6 +953,22 @@ export function TemplatesPage() {
                                 </>
                               )}
                             </button>
+                            {pendingPaystackToken && (
+                              <button
+                                type="button"
+                                className="btn-ghost btn-sm"
+                                onClick={checkPendingPaystack}
+                                disabled={returnCheck.state === "checking"}
+                              >
+                                {returnCheck.state === "checking" ? (
+                                  <>
+                                    <Spinner size={13} /> Checking payment…
+                                  </>
+                                ) : (
+                                  "Check payment status"
+                                )}
+                              </button>
+                            )}
                           </div>
                           <p className="mt-2.5 text-[11px] leading-relaxed text-slate-500">
                             {nairaLabel(priceNgn)} is the Naira equivalent of {detail.template.price} Stars ({nairaLabel(nairaPerStar)} per
