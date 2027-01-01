@@ -420,27 +420,37 @@ export function findUserByUsername(username: string): UserRecord | undefined {
   return state.users.find((user) => user.username.toLowerCase() === u);
 }
 
+export function findUserByTelegramId(telegramId: string | number | null | undefined): UserRecord | undefined {
+  if (telegramId === null || telegramId === undefined) return undefined;
+  const id = String(telegramId).trim();
+  if (!id) return undefined;
+  return state.users.find((u) => u.telegramId !== null && u.telegramId !== undefined && String(u.telegramId) === id);
+}
+
 export async function createUser(input: {
   email: string;
   username: string;
-  password: string;
+  password?: string;
+  passwordHash?: string;
   credits?: number;
   isPremium?: boolean;
   isAdmin?: boolean;
+  telegramId?: string | null;
 }): Promise<UserRecord> {
+  const passwordHash = input.passwordHash ?? (await bcrypt.hash(input.password ?? "", 10));
   const now = new Date().toISOString();
   const user: UserRecord = {
     id: randomUUID(),
     email: input.email.trim().toLowerCase(),
     username: input.username.trim(),
-    passwordHash: await bcrypt.hash(input.password, 10),
+    passwordHash,
     isAdmin: input.isAdmin ?? false,
     isPremium: input.isPremium ?? false,
     credits: input.credits ?? state.settings.signupCredits,
     createdAt: now,
     updatedAt: now,
     lastLoginAt: null,
-    telegramId: null,
+    telegramId: input.telegramId ? String(input.telegramId) : null,
   };
   state.users.push(user);
   await saveState();

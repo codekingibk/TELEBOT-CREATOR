@@ -35,10 +35,26 @@ export interface Capability {
 export interface Meta {
   settings: Settings;
   officialBot: OfficialBotInfo;
+  registration: { requiresTelegram: boolean };
   capabilities: Capability[];
   limits: { maxRunningPerUser: number; maxRunningTotal: number };
   examples: string[];
 }
+
+export interface TelegramRegistrationStart {
+  verification: "telegram";
+  token: string;
+  deepLink: string;
+  botUsername: string;
+  botUrl: string;
+  expiresAt: string;
+  expiresInSeconds: number;
+}
+
+export type RegistrationStatus =
+  | { status: "pending" }
+  | { status: "expired" }
+  | { status: "completed"; user: User; settings: Settings };
 
 export interface CustomCommand {
   name: string;

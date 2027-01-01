@@ -9,6 +9,21 @@ function qasimBase(value: string | undefined): string {
   return /^(off|none|disabled|false)$/i.test(raw) ? "" : raw;
 }
 
+// New accounts can be confirmed through the official Telegram bot. On in production by default;
+// local dev/tests stay off unless REGISTER_VERIFICATION=telegram is set explicitly.
+function registerVerificationEnabled(): boolean {
+  const raw = (process.env.REGISTER_VERIFICATION || "").trim().toLowerCase();
+  if (/^(off|none|disabled|false|0|no)$/.test(raw)) return false;
+  if (/^(on|telegram|true|1|yes|required)$/.test(raw)) return true;
+  return isProd;
+}
+
+function registerVerifyTtlMs(): number {
+  const raw = Number(process.env.REGISTER_VERIFY_TTL_MS || "");
+  if (Number.isFinite(raw) && raw >= 1000) return Math.min(Math.round(raw), 60 * 60_000);
+  return 10 * 60_000;
+}
+
 if (!process.env.SESSION_SECRET) {
   console.warn("SESSION_SECRET is not set — using a random per-process secret.");
 }
@@ -41,6 +56,9 @@ export const config = {
   paystackApiBase: (process.env.PAYSTACK_API_BASE || "https://api.paystack.co").trim().replace(/\/+$/, ""),
   paystackNairaPerStar: Math.max(1, Math.round(Number(process.env.PAYSTACK_NAIRA_PER_STAR || 20))),
   paystackMinNgn: Math.max(100, Math.round(Number(process.env.PAYSTACK_MIN_NGN || 100))),
+  // Anti-bot registration: require confirming a pending sign-up through @Telebot_officialBot.
+  registerVerification: registerVerificationEnabled(),
+  registerVerifyTtlMs: registerVerifyTtlMs(),
 };
 
 export const DEFAULT_SETTINGS = {

@@ -31,6 +31,7 @@ import {
 } from "./files";
 import { createTelegramLinkCode, officialBotStatus } from "./official-bot";
 import { broadcastAll, broadcastProject, issueWsTicket, realtimeStats } from "./realtime";
+import { completeRegistration, startTelegramRegistration } from "./registration";
 import {
   deleteProjectRuntime,
   getLogs,
@@ -143,6 +144,14 @@ function validatePassword(value: unknown): string {
   return password;
 }
 
+// Hidden "website" field on the sign-up form: humans never see it, form-filling bots do.
+function rejectHoneypot(body: unknown): void {
+  const trap = body && typeof body === "object" ? (body as Record<string, unknown>).website : undefined;
+  if (typeof trap === "string" && trap.trim()) {
+    throw new HttpError(400, "Registration could not be verified. Please try again.");
+  }
+}
+
 /* --------------------------------- rate limiter -------------------------------- */
 
 const buckets = new Map<string, { count: number; resetAt: number }>();
@@ -222,6 +231,7 @@ export function createApiRouter(): Router {
     res.json({
       settings: publicSettings(),
       officialBot: officialBotInfo(),
+      registration: { requiresTelegram: config.registerVerification },
       capabilities: CAPABILITIES,
       limits: { maxRunningPerUser: MAX_RUNNING_PER_USER, maxRunningTotal: MAX_RUNNING_TOTAL },
       examples: [
@@ -239,6 +249,13 @@ export function createApiRouter(): Router {
     "/auth/register",
     rateLimit("register", 20, 10 * 60_000),
     ah(async (req, res) => {
+      rejectHoneypot(req.body);
+      if (config.registerVerification) {
+        throw new HttpError(
+          403,
+          "New accounts must be verified through @Telebot_officialBot. Reload the page and create your account again."
+        );
+      }
       const email = validateEmail(req.body?.email);
       const username = validateUsername(req.body?.username);
       const password = validatePassword(req.body?.password);
@@ -248,6 +265,51 @@ export function createApiRouter(): Router {
       setSessionCookie(res, user.id);
       await addActivity("account", `Account created: ${user.username}`, user.id);
       res.status(201).json({ user: publicUser(user), settings: publicSettings() });
+    })
+  );
+
+  // Step 1 of a gated sign-up: validate the details and return a one-time Telegram deep link.
+  router.post(
+    "/auth/register/start",
+    rateLimit("register-start", 12, 10 * 60_000),
+    ah(async (req, res) => {
+      rejectHoneypot(req.body);
+      const email = validateEmail(req.body?.email);
+      const username = validateUsername(req.body?.username);
+      const password = validatePassword(req.body?.password);
+      if (!config.registerVerification) {
+        throw new HttpError(400, "Telegram verification is not enabled. Create your account from the sign-up form.");
+      }
+      if (!officialBotStatus().enabled) {
+        throw new HttpError(503, "Telegram verification is temporarily unavailable. Please try again shortly.");
+      }
+      const challenge = await startTelegramRegistration({ email, username, password });
+      res.json({ verification: "telegram", ...challenge });
+    })
+  );
+
+  // Step 2: the browser polls while the official bot marks the pending sign-up verified, then the account is created here.
+  router.get(
+    "/auth/register/status",
+    rateLimit("register-status", 600, 60_000),
+    ah(async (req: AuthedRequest, res) => {
+      if (!config.registerVerification) throw new HttpError(404, "Telegram verification is not enabled.");
+      const token = String(req.query?.token ?? "").trim();
+      if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) {
+        throw new HttpError(400, "This verification link is invalid. Start registration again.");
+      }
+      const result = await completeRegistration(token);
+      if (result.status === "pending") {
+        res.json({ status: "pending" });
+        return;
+      }
+      if (result.status === "expired") {
+        res.json({ status: "expired" });
+        return;
+      }
+      if (result.status === "conflict") throw new HttpError(409, result.message);
+      setSessionCookie(res, result.user.id);
+      res.json({ status: "completed", user: publicUser(result.user), settings: publicSettings() });
     })
   );
 

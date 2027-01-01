@@ -38,8 +38,12 @@ const SECTIONS: { title: string; body: ReactNode }[] = [
           official Telegram bot&apos;s build flow are deleted from chat after they are saved.
         </li>
         <li>
-          Telegram account link: if you connect your account to the official Telegram bot, we store your numeric Telegram user ID
-          and link it one-to-one with your TeleBot Creator account.
+          Telegram sign-up verification and account link: new accounts must be confirmed through the official Telegram bot
+          before they are created. When you open the verification link and press Start, Telegram shares your numeric Telegram
+          user ID and username (if set) with us. We store that numeric Telegram user ID and link it one-to-one with your
+          TeleBot Creator account, so the same Telegram account cannot verify or link to a second account. Pending sign-ups are
+          kept in server memory for up to 10 minutes and are discarded if not confirmed. If you later connect your account to
+          the official bot with a link code, we use the same Telegram user ID for the link.
         </li>
         <li>Usage data: credit balances, activity history, AI conversation history tied to your account, and timestamps.</li>
       </ul>
@@ -95,6 +99,12 @@ const SECTIONS: { title: string; body: ReactNode }[] = [
           </a>
           . When you message it, Telegram shares your user ID, chat ID, display name and message content with our runner so we
           can reply. Questions sent to the official bot are processed by the same AI provider described below.
+        </p>
+        <p className="mt-3">
+          New website accounts are verified through the official bot to keep automated sign-ups out. The sign-up form shows a
+          one-time <span className={mono}>t.me</span> deep link; the account is only created after you press Start in Telegram
+          from your own Telegram account. The verification token expires after 10 minutes, works once, and is never shown to
+          other users.
         </p>
         <p className="mt-3">
           To create bots from Telegram, you first link your website account with a single-use, 6-character code generated from

@@ -1,5 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, type Meta, type Settings, type User } from "../lib/api";
+import {
+  api,
+  type Meta,
+  type RegistrationStatus,
+  type Settings,
+  type TelegramRegistrationStart,
+  type User,
+} from "../lib/api";
 
 interface AuthContextValue {
   user: User | null;
@@ -8,6 +15,13 @@ interface AuthContextValue {
   loading: boolean;
   login: (identifier: string, password: string) => Promise<User>;
   register: (input: { email: string; username: string; password: string }) => Promise<User>;
+  startRegistration: (input: {
+    email: string;
+    username: string;
+    password: string;
+    website?: string;
+  }) => Promise<TelegramRegistrationStart>;
+  checkRegistration: (token: string) => Promise<RegistrationStatus>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
   refreshMeta: () => Promise<void>;
@@ -94,6 +108,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return data.user;
   }, []);
 
+  const startRegistration = useCallback(
+    async (input: { email: string; username: string; password: string; website?: string }) =>
+      api<TelegramRegistrationStart>("/auth/register/start", { method: "POST", json: input }),
+    []
+  );
+
+  const checkRegistration = useCallback(async (token: string) => {
+    const data = await api<RegistrationStatus>(`/auth/register/status?token=${encodeURIComponent(token)}`);
+    if (data.status === "completed") {
+      setUser(data.user);
+      setSettings(data.settings);
+      setMeta((current) => (current ? { ...current, settings: data.settings } : current));
+    }
+    return data;
+  }, []);
+
   const logout = useCallback(async () => {
     try {
       await api("/auth/logout", { method: "POST" });
@@ -120,13 +150,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       login,
       register,
+      startRegistration,
+      checkRegistration,
       logout,
       refresh,
       refreshMeta,
       applyUser,
       applySettings,
     }),
-    [user, settings, meta, loading, login, register, logout, refresh, refreshMeta, applyUser, applySettings]
+    [
+      user,
+      settings,
+      meta,
+      loading,
+      login,
+      register,
+      startRegistration,
+      checkRegistration,
+      logout,
+      refresh,
+      refreshMeta,
+      applyUser,
+      applySettings,
+    ]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

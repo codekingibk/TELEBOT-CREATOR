@@ -13,6 +13,7 @@ import {
 } from "./community";
 import { config } from "./config";
 import { HttpError } from "./errors";
+import { verifyTelegramRegistration } from "./registration";
 import {
   MAX_RUNNING_PER_USER,
   MAX_RUNNING_TOTAL,
@@ -771,6 +772,39 @@ function launchOfficialBot(): void {
     bot.start(async (ctx) => {
       const name = ctx.from?.first_name || "there";
       const payload = String((ctx as any).startPayload || (ctx as any).payload || "").trim();
+      if (/^reg_/i.test(payload)) {
+        const result = verifyTelegramRegistration(payload.slice(4), ctx.from!.id, ctx.from?.username);
+        if (result.ok) {
+          await ctx.reply(
+            [
+              `✅ Telegram verified${result.alreadyVerified ? " already" : ""} for the new account "${result.username}".`,
+              "",
+              "Go back to the TeleBot Creator website tab — your account finishes creating there automatically. This link works once.",
+            ].join("\n"),
+            websiteButton()
+          );
+          return;
+        }
+        if (result.reason === "already_linked") {
+          await ctx.reply(
+            `This Telegram account is already linked to TeleBot Creator account "${result.username}". Sign in on the website instead, or send /unlink first.`,
+            websiteButton()
+          );
+          return;
+        }
+        if (result.reason === "in_progress") {
+          await ctx.reply(
+            `This Telegram account is already verifying a new sign-up for "${result.username}". Finish that one on the website first, or wait for that link to expire.`,
+            websiteButton()
+          );
+          return;
+        }
+        await ctx.reply(
+          "❌ This verification link is invalid, expired or already used. Go back to the website and start registration again.",
+          websiteButton()
+        );
+        return;
+      }
       if (/^buy_/i.test(payload)) {
         await startPurchaseFlow(ctx, payload.slice(4));
         return;
